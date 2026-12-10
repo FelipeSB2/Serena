@@ -14,6 +14,7 @@ import { PatientsModule } from './modules/patients/public-api';
 import { PATIENTS_TOKENS } from './modules/patients/public-api';
 import { CatalogModule } from './modules/catalog/public-api';
 import { PaymentsModule } from './modules/payments/public-api';
+import { CreditsModule } from './modules/credits/public-api';
 import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
@@ -187,6 +188,7 @@ export class AppModule {
         }),
         CatalogModule.register(),
         PaymentsModule.register(),
+        CreditsModule.register(),
       ],
       providers,
     };
