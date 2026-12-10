@@ -1,0 +1,152 @@
+import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { z } from 'zod';
+import { UnauthenticatedError, ValidationError } from '../../shared-kernel/public-api';
+import type { Actor } from '../domain/role';
+import { ChangePassword } from '../application/change-password';
+import { Login } from '../application/login';
+import { Register } from '../application/register';
+import { RequestPasswordReset } from '../application/request-password-reset';
+import { ResetPassword } from '../application/reset-password';
+import { SessionService } from '../application/session';
+import type { IdentityRepository } from '../application/ports';
+import { AuthGuard } from './auth.guard';
+import { IDENTITY_TOKENS } from './tokens';
+import {
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  clearSessionCookies,
+  readCookie,
+  setSessionCookies,
+} from './cookies';
+
+const registerBody = z.object({
+  name: z.string().min(1).max(200),
+  email: z.email(),
+  password: z.string().min(1).max(200),
+});
+const loginBody = z.object({ email: z.email(), password: z.string().min(1).max(200) });
+const forgotBody = z.object({ email: z.email() });
+const resetBody = z.object({
+  token: z.string().min(20).max(200),
+  newPassword: z.string().min(1).max(200),
+});
+const changeBody = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(1).max(200),
+});
+
+function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown): T {
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ValidationError('INVALID_BODY', 'Corpo inválido.', {
+      issues: parsed.error.issues.map((i) => i.path.join('.')),
+    });
+  }
+  return parsed.data;
+}
+
+@Controller('v1/auth')
+export class AuthController {
+  constructor(
+    @Inject(IDENTITY_TOKENS.REGISTER) private readonly registerUser: Register,
+    @Inject(IDENTITY_TOKENS.LOGIN) private readonly loginUser: Login,
+    @Inject(IDENTITY_TOKENS.SESSIONS) private readonly sessions: SessionService,
+    @Inject(IDENTITY_TOKENS.REQUEST_RESET) private readonly requestReset: RequestPasswordReset,
+    @Inject(IDENTITY_TOKENS.RESET) private readonly resetPassword: ResetPassword,
+    @Inject(IDENTITY_TOKENS.CHANGE_PASSWORD) private readonly changePassword: ChangePassword,
+    @Inject(IDENTITY_TOKENS.REPOSITORY) private readonly repo: IdentityRepository,
+    @Inject(IDENTITY_TOKENS.COOKIE_SECURE) private readonly cookieSecure: boolean,
+  ) {}
+
+  @Post('register')
+  @HttpCode(201)
+  register(@Body() raw: unknown): Promise<{ userId: string }> {
+    return this.registerUser.execute(parseOrThrow(registerBody, raw));
+  }
+
+  @Post('login')
+  @HttpCode(200)
+  async login(
+    @Body() raw: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: { id: string; name: string; email: string; role: string } }> {
+    const body = parseOrThrow(loginBody, raw);
+    const session = await this.loginUser.execute(body, {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip,
+    });
+    setSessionCookies(res, session, { secure: this.cookieSecure });
+    return {
+      user: {
+        id: session.userId,
+        name: session.name,
+        email: body.email.toLowerCase(),
+        role: session.role,
+      },
+    };
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: { id: string; role: string } }> {
+    const token = readCookie(req, REFRESH_COOKIE);
+    if (!token) throw new UnauthenticatedError('SESSION_EXPIRED', 'Sessão expirada.');
+    const rotated = await this.sessions.rotate(token);
+    if (!rotated) throw new UnauthenticatedError('SESSION_EXPIRED', 'Sessão expirada.');
+    setSessionCookies(res, rotated.session, { secure: this.cookieSecure });
+    return { user: { id: rotated.userId, role: rotated.role } };
+  }
+
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    const token = readCookie(req, ACCESS_COOKIE);
+    if (token) await this.sessions.revokeByAccessToken(token);
+    clearSessionCookies(res);
+  }
+
+  /** Resposta SEMPRE neutra — não revela se o e-mail existe (ADR-0005 §6). */
+  @Post('password/forgot')
+  @HttpCode(202)
+  forgot(@Body() raw: unknown): Promise<{ status: 'ok' }> {
+    return this.requestReset.execute(parseOrThrow(forgotBody, raw)).then(() => ({ status: 'ok' }));
+  }
+
+  @Post('password/reset')
+  @HttpCode(204)
+  reset(@Body() raw: unknown): Promise<void> {
+    return this.resetPassword.execute(parseOrThrow(resetBody, raw));
+  }
+
+  @Post('password/change')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  change(@Req() req: Request & { actor?: Actor }, @Body() raw: unknown): Promise<void> {
+    const body = parseOrThrow(changeBody, raw);
+    return this.changePassword.execute({
+      userId: req.actor!.userId,
+      currentSessionId: req.actor!.sessionId,
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+    });
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard)
+  async me(
+    @Req() req: Request & { actor?: Actor },
+  ): Promise<{ actor: Actor; user: { id: string; name: string; email: string; role: string } }> {
+    const actor = req.actor!;
+    const user = await this.repo.findById(actor.userId);
+    if (!user) throw new UnauthenticatedError('SESSION_EXPIRED', 'Sessão expirada.');
+    return {
+      actor,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    };
+  }
+}

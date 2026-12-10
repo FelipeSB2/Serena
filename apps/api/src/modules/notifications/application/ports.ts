@@ -37,3 +37,13 @@ export interface NotificationRepository {
     params: { attempts: number; dead: boolean; nextAttemptAt: Date; error: string },
   ): Promise<void>;
 }
+
+/**
+ * Resolve o e-mail de contato de um usuário por id (M11 — "RecipientDirectory").
+ * Porta ESTRUTURAL: a implementação vem do composition root (identity) — assim
+ * `notifications` não importa código de `identity` e o grafo permanece acíclico
+ * (ADR-0005 §7). Retorna null quando não há contato: a notificação não é enfileirada.
+ */
+export interface RecipientDirectory {
+  getContactEmail(userId: string): Promise<string | null>;
+}

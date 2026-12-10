@@ -11,6 +11,26 @@ const schema = z.object({
   OUTBOX_POLL_MS: z.coerce.number().int().min(10).default(1000),
   NOTIFICATIONS_POLL_MS: z.coerce.number().int().min(10).default(1000),
   EMAIL_DRIVER: z.enum(['console', 'memory']).default('console'),
+  // identity (ADR-0005)
+  SESSION_TTL_MIN: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 60)
+    .default(20),
+  REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  RESET_TOKEN_TTL_MIN: z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(24 * 60)
+    .default(60),
+  RESET_RESEND_COOLDOWN_SEC: z.coerce.number().int().min(30).max(3600).default(120),
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  APP_BASE_URL: z.url().default('http://localhost:5173'),
 });
 
 export interface AppConfig {
@@ -21,6 +41,12 @@ export interface AppConfig {
   outboxPollMs: number;
   notificationsPollMs: number;
   emailDriver: 'console' | 'memory';
+  sessionTtlMin: number;
+  refreshTtlDays: number;
+  resetTokenTtlMin: number;
+  resetResendCooldownSec: number;
+  cookieSecure: boolean;
+  appBaseUrl: string;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -39,5 +65,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     outboxPollMs: c.OUTBOX_POLL_MS,
     notificationsPollMs: c.NOTIFICATIONS_POLL_MS,
     emailDriver: c.EMAIL_DRIVER,
+    sessionTtlMin: c.SESSION_TTL_MIN,
+    refreshTtlDays: c.REFRESH_TTL_DAYS,
+    resetTokenTtlMin: c.RESET_TOKEN_TTL_MIN,
+    resetResendCooldownSec: c.RESET_RESEND_COOLDOWN_SEC,
+    cookieSecure: c.COOKIE_SECURE,
+    appBaseUrl: c.APP_BASE_URL,
   };
 }

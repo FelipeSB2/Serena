@@ -20,7 +20,12 @@ const JOB_REGISTRATION = Symbol('NotificationJobRegistration');
 
 @Module({})
 export class NotificationsModule {
-  /** O canal é injetado pelo composition root (console, memória ou provedor real). */
+  /**
+   * O canal é injetado pelo composition root (console, memória ou provedor real).
+   * Consumidores de eventos de negócio (ex.: OnPasswordResetRequested) também são
+   * registrados pelo composition root, que é quem conhece todos os módulos
+   * (ADR-0005 §7 — evita dependência direta entre módulos).
+   */
   static register(options: { channelProvider: Provider; pollMs: number }): DynamicModule {
     return {
       module: NotificationsModule,

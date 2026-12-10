@@ -8,7 +8,6 @@ import { AppModule } from '../app.module';
 import type { AppConfig } from '../platform/config/config';
 import { configureApp } from '../platform/http/configure-app';
 import { PLATFORM_TOKENS } from '../platform/platform.module';
-import type { JobScheduler } from '../platform/jobs/job-scheduler';
 import { InMemoryEmailChannel, NOTIFICATION_TOKENS } from '../modules/notifications/public-api';
 import type {
   NotificationChannel,
@@ -16,6 +15,11 @@ import type {
 } from '../modules/notifications/public-api';
 import type { OutboxDispatcher } from '../modules/shared-kernel/public-api';
 
+/**
+ * Testes do composition root (substituem o walking-skeleton, removido na F1.1):
+ * validam o caminho transversal completo — HTTP → módulo → DB → outbox → job → e-mail —
+ * agora sobre o fluxo REAL de recuperação de senha (identity + notifications).
+ */
 const kit = createKit();
 afterAll(() => kit.close());
 beforeEach(() => kit.reset());
@@ -28,6 +32,12 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   outboxPollMs: 20,
   notificationsPollMs: 20,
   emailDriver: 'memory',
+  sessionTtlMin: 20,
+  refreshTtlDays: 30,
+  resetTokenTtlMin: 60,
+  resetResendCooldownSec: 120,
+  cookieSecure: false,
+  appBaseUrl: 'http://front-teste.local',
   ...over,
 });
 
@@ -48,104 +58,87 @@ async function start(channel: NotificationChannel, config = baseConfig()) {
   const base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
   return {
     base,
+    channel,
     dispatcher: app.get<OutboxDispatcher>(PLATFORM_TOKENS.OUTBOX_DISPATCHER),
     sendDue: app.get<SendDueNotifications>(NOTIFICATION_TOKENS.SEND_DUE),
-    scheduler: app.get<JobScheduler>(PLATFORM_TOKENS.JOB_SCHEDULER),
-    post: (body: unknown, headers: Record<string, string> = {}) =>
-      fetch(`${base}/v1/_skeleton/probes`, {
+    post: (path: string, body: unknown) =>
+      fetch(`${base}${path}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', ...headers },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       }),
   };
 }
 
-const count = async (table: string) =>
-  Number((await kit.pool.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n);
+const SENHA = 'cavalo-rosa-quadro-lampada';
 
-describe('WALKING SKELETON — endpoint → módulo → DB → outbox → job → e-mail', () => {
-  it('percorre a arquitetura inteira e entrega o e-mail de teste', async () => {
+async function criarContaEDispararReset(s: Awaited<ReturnType<typeof start>>) {
+  const reg = await s.post('/v1/auth/register', {
+    name: 'Paciente Teste',
+    email: 'paciente@exemplo.com',
+    password: SENHA,
+  });
+  expect(reg.status).toBe(201);
+  const forgot = await s.post('/v1/auth/password/forgot', { email: 'paciente@exemplo.com' });
+  expect(forgot.status).toBe(202);
+}
+
+describe('COMPOSITION ROOT — HTTP → identity → DB → outbox → job → e-mail real', () => {
+  it('percorre a arquitetura inteira e entrega o e-mail de redefinição', async () => {
     const channel = new InMemoryEmailChannel();
     const s = await start(channel);
+    await criarContaEDispararReset(s);
 
-    const res = await s.post({ email: 'Paciente@Exemplo.com' });
-    expect(res.status).toBe(201);
-    const { probeId } = (await res.json()) as { probeId: string };
-
-    expect(await count('skeleton.probes')).toBe(1); // módulo → DB
-    expect(await count(`platform.outbox WHERE status = 'PENDING'`)).toBe(1); // → outbox
     expect(channel.sent).toHaveLength(0); // nada sai na transação do endpoint
-
-    await s.dispatcher.dispatchBatch(); // job do outbox → consumidor enfileira a notificação
-    expect(
-      await count(`notifications.notifications WHERE dedupe_key = 'skeleton-probe:${probeId}'`),
-    ).toBe(1);
-
+    await s.dispatcher.dispatchBatch(); // outbox → handler enfileira a notificação
     await s.sendDue.execute(); // job de envio → e-mail
     expect(channel.sent).toHaveLength(1);
     expect(channel.sent[0]).toMatchObject({
       to: 'paciente@exemplo.com',
-      subject: 'PsicoManager — e-mail de teste',
+      subject: 'PsicoManager — redefinição de senha',
     });
+    expect(channel.sent[0]!.text).toContain('http://front-teste.local/redefinir-senha?token=');
 
-    await s.dispatcher.dispatchBatch();
+    await s.dispatcher.dispatchBatch(); // reprocessar nunca duplica
     await s.sendDue.execute();
-    expect(channel.sent).toHaveLength(1); // reprocessar nunca duplica
+    expect(channel.sent).toHaveLength(1);
   });
 
   it('com os jobs ligados, o e-mail sai sozinho (scheduler real)', async () => {
     const channel = new InMemoryEmailChannel();
     const s = await start(channel, baseConfig({ jobsEnabled: true }));
-    expect((await s.post({ email: 'a@exemplo.com' })).status).toBe(201);
+    await criarContaEDispararReset(s);
     await expect.poll(() => channel.sent.length, { timeout: 5_000, interval: 25 }).toBe(1);
   });
 
   it('falha do provedor de e-mail NÃO afeta a operação principal e é reenviada depois', async () => {
     let healthy = false;
-    const sent: string[] = [];
     const channel: NotificationChannel = {
-      send: async (m) => {
+      send: async () => {
         if (!healthy) throw new Error('provedor fora do ar');
-        sent.push(m.to);
       },
     };
     const s = await start(channel);
-    expect((await s.post({ email: 'a@exemplo.com' })).status).toBe(201); // operação concluída
+    await criarContaEDispararReset(s);
+
     await s.dispatcher.dispatchBatch();
     expect((await s.sendDue.execute()).failed).toBe(1);
-    expect(await count('skeleton.probes')).toBe(1); // dado de negócio intacto
+
+    const users = await kit.pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM identity.users`,
+    );
+    expect(users.rows[0]!.n).toBe(1); // dado de negócio intacto
+
     healthy = true;
     await kit.pool.query(
       `UPDATE notifications.notifications SET next_attempt_at = now() - interval '1 second'`,
     );
     expect((await s.sendDue.execute()).sent).toBe(1);
-    expect(sent).toEqual(['a@exemplo.com']);
-  });
-
-  it('Idempotency-Key: repetir a requisição devolve o mesmo resultado sem duplicar', async () => {
-    const s = await start(new InMemoryEmailChannel());
-    const headers = { 'idempotency-key': 'chave-123' };
-    const results = await Promise.all(
-      Array.from({ length: 10 }, () => s.post({ email: 'a@exemplo.com' }, headers)),
-    );
-    const ids = new Set(
-      await Promise.all(
-        results.map(async (r) => ((await r.json()) as { probeId: string }).probeId),
-      ),
-    );
-    expect(results.every((r) => r.status === 201)).toBe(true);
-    expect(ids.size).toBe(1);
-    expect(await count('skeleton.probes')).toBe(1);
-    expect(await count('platform.outbox')).toBe(1);
-
-    const conflict = await s.post({ email: 'outro@exemplo.com' }, headers);
-    expect(conflict.status).toBe(409);
-    expect(((await conflict.json()) as { code: string }).code).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
   it('erros saem como problem+json com código estável e request-id', async () => {
     const s = await start(new InMemoryEmailChannel());
-    const bad = await s.post({ email: 'não-é-email' });
+    const bad = await s.post('/v1/auth/login', { email: 'não-é-email', password: 'x'.repeat(15) });
     expect(bad.status).toBe(400);
     expect(bad.headers.get('content-type')).toContain('application/problem+json');
     expect(bad.headers.get('x-request-id')).toBeTruthy();
@@ -164,7 +157,7 @@ describe('WALKING SKELETON — endpoint → módulo → DB → outbox → job �
 
   it('desligamento gracioso encerra jobs e pool sem erro', async () => {
     const s = await start(new InMemoryEmailChannel(), baseConfig({ jobsEnabled: true }));
-    await s.post({ email: 'a@exemplo.com' });
+    await criarContaEDispararReset(s);
     await expect(app!.close()).resolves.toBeUndefined();
     app = undefined;
   });
