@@ -62,4 +62,20 @@
 - [x] Pipeline de qualidade 100% verde no sandbox.
 - [x] Fluxo transversal completo validado por HTTP real.
 - [x] Runbook GitHub privado pronto; repositório local limpo, auditado e pronto para push.
-- [ ] **Push efetivo** — pendente de ação do usuário (criar repo + PAT), conforme runbook.
+- [x] **Interface de envio na página de status** (adição da sessão 2 p2, commit `99205f9`):
+      `POST /sandbox/github/push` + `GET /sandbox/github/status`, credencial 100% efêmera
+      (credential helper 0700 em tmpdir removido no finally; nunca em argv/env/config/log;
+      sanitização; verificação ls-remote pós-push); 14 testes novos (95 total); auditoria
+      forense sem exposições; desligável — rotas nem registradas sem `SANDBOX_TOOLS_ENABLED`.
+- [ ] **Push efetivo** — pendente do usuário: criar repo privado vazio + PAT fine-grained e
+      enviar pela interface no preview (a chave não passa pelo chat).
+
+## 7. Adendo (sessão 2 p2): incidente P-11 e recuperação
+
+Recycle do sandbox (~04:37) perdeu `.git` interno, parte dos fontes, `node_modules`, `~/.cache`,
+dirs vazios do PostgreSQL e `apps/api/.env`. Recuperação sem perdas: histórico restaurado do
+`download/psicomanager.bundle`; arquivos sincronizados de volta; `pnpm install` refeito; dirs do
+PG recriados (sync não preserva dirs vazios) com dados intactos; `.env` reescrito. Mitigações
+permanentes: `scripts/refresh-bundle.sh` após cada marco, `pnpm.sh` auto-corretivo (cache
+corepack fora do keep), `PGPORT` exportada no `setup-postgres.sh`. O push para o GitHub eliminará
+essa fragilidade (fonte da verdade externa ao sandbox).
