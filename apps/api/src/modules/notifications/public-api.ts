@@ -1,0 +1,16 @@
+export type { NotificationChannel, OutgoingEmail } from './application/ports';
+export { EnqueueNotification } from './application/enqueue-notification';
+export type { EnqueueNotificationInput } from './application/enqueue-notification';
+export { SendDueNotifications } from './application/send-due-notifications';
+export type { SendDueOptions } from './application/send-due-notifications';
+export { PgNotificationRepository } from './infrastructure/pg-notification-repository';
+export {
+  ConsoleEmailChannel,
+  InMemoryEmailChannel,
+  maskEmail,
+} from './infrastructure/email-channels';
+export const NOTIFICATION_TOKENS = {
+  CHANNEL: Symbol('NotificationChannel'),
+  ENQUEUE: Symbol('EnqueueNotification'),
+  SEND_DUE: Symbol('SendDueNotifications'),
+} as const;

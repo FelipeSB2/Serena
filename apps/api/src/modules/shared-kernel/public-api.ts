@@ -1,0 +1,20 @@
+/** ÚNICO ponto importável do shared-kernel pelos outros módulos. */
+export * from './domain/errors';
+export * from './domain/result';
+export * from './domain/clock';
+export * from './domain/money';
+export * from './domain/id';
+export * from './domain/domain-event';
+export * from './application/database';
+export * from './application/transaction-manager';
+export * from './application/event-publisher';
+export * from './application/event-handler-registry';
+export * from './application/idempotency';
+export * from './application/logger';
+export * from './application/tokens';
+export * from './application/backoff';
+export { PgUnitOfWork } from './infrastructure/pg/pg-unit-of-work';
+export { PgOutbox } from './infrastructure/pg/pg-outbox';
+export { OutboxDispatcher } from './infrastructure/outbox-dispatcher';
+export { migrate, discoverMigrations } from './infrastructure/migrator';
+export * from './application/job-registry';

@@ -1,0 +1,6 @@
+# Revisão obrigatória por módulo (2 aprovações para credits, scheduling e payments — configurar na proteção de branch).
+/apps/api/src/modules/shared-kernel/  @psicomanager/core
+/apps/api/src/modules/credits/        @psicomanager/core
+/apps/api/src/modules/scheduling/     @psicomanager/core
+/apps/api/src/modules/payments/       @psicomanager/core
+/docs/adr/                            @psicomanager/core
