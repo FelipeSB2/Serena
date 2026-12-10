@@ -12,6 +12,7 @@ import { PgProfessionalsRepository } from './modules/professionals/public-api';
 import type { UserDirectory } from './modules/professionals/public-api';
 import { PatientsModule } from './modules/patients/public-api';
 import { PATIENTS_TOKENS } from './modules/patients/public-api';
+import { CatalogModule } from './modules/catalog/public-api';
 import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
@@ -184,6 +185,7 @@ export class AppModule {
           fieldEncKey: config.fieldEncKey,
           accountDirectoryProvider: accountDirectoryProvider(),
         }),
+        CatalogModule.register(),
       ],
       providers,
     };

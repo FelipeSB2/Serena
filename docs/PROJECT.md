@@ -1,18 +1,18 @@
 # Serena — Registro do Projeto (continuidade)
 
 > **Propósito:** este é o documento central de continuidade. Qualquer sessão nova começa aqui.
-> Última atualização: 2026-12-10 (sessão 4 — ciclo cron: F1.4 + F1.5) · Mantenedor: agente de continuidade
+> Última atualização: 2026-12-10 (sessão 4 — ciclo cron: F1.4 + F1.5 + F1.6) · Mantenedor: agente de continuidade
 > Documentos irmãos: [Plano de desenvolvimento](../../../upload/PsicoManager_Plano_de_Desenvolvimento.md) (fonte da verdade funcional) · `docs/adr/` (decisões estruturais) · `docs/plans/` (planos de ações complexas)
 
 ---
 
 ## 1. Estado atual (visão de alto nível)
 
-| Fase (plano §15)               | Estado                   | Observações                                                                                                                                              |
-| ------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0 — Fundação**               | **Concluída e validada** | Walking skeleton cumpriu seu papel e foi removido na F1.1                                                                                                |
-| **1 — Identidade e cadastros** | **Em andamento**         | **F1.1 `identity`, F1.2 e-mail, F1.3 2FA, F1.4 `professionals` e F1.5 `patients` concluídas**; F1.6–F1.7 pendentes; `catalog` e shells web não iniciados |
-| 2–6                            | Não iniciadas            | —                                                                                                                                                        |
+| Fase (plano §15)               | Estado                   | Observações                                                                                                                                           |
+| ------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0 — Fundação**               | **Concluída e validada** | Walking skeleton cumpriu seu papel e foi removido na F1.1                                                                                             |
+| **1 — Identidade e cadastros** | **Em andamento**         | **F1.1 `identity`, F1.2 e-mail, F1.3 2FA, F1.4 `professionals`, F1.5 `patients` e F1.6 `catalog` concluídas**; F1.7 pendente (contracts + shells web) |
+| 2–6                            | Não iniciadas            | —                                                                                                                                                     |
 
 **Validação executada em 2026-12-10 (sessão 1, ambiente local, PostgreSQL 16 real):**
 `pnpm install` ok (após fix do `allowBuilds`) · `format:check`, `lint`, `typecheck`, `arch` ok · 80 testes passando (39 unit + 41 integração) · `build` ok · migrações aplicadas do zero e incremental · API sobe (`/healthz`, `/readyz`) · fluxo real de recuperação de senha validado ponta a ponta (endpoint → identity → DB → outbox → job → e-mail) · idempotência de API verificada no diagnóstico da Fase 0.
@@ -61,10 +61,11 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 
 **F1.5 (M03)** — migração `0010` (schema `patients`, `UNIQUE (professional_id, lower(email))`); cadastro pela psicóloga (linha offline, `user_id` NULL) OU autocadastro no único tenant ativo (>1 ativo → 409) **com claim de linha offline** (D-F1.5-6); `GET /v1/patients` (busca por nome/e-mail), `GET/PATCH /v1/patients/:id`, `GET /v1/patients/me`, deactivate/reactivate (404 neutro anti-IDOR; sem exclusão física); **CPF cifrado por campo** (AES-256-GCM, `FIELD_ENC_KEY`) **com índice cego** (HMAC-SHA256 normalizado) — API só devolve máscara; eventos `PatientRegistered/Deactivated/Reactivated.v1` sem PII; `ProfessionalsModule @Global`. `InvitePatient` fica para a F1.7 (template de convite). Detalhes e decisões: [plano F1.5](plans/2026-12-10-fase1-patients.md).
 
+**F1.6 (M04)** — migração `0011` (schema `catalog`, CHECKs das invariantes no banco); `PackageTemplate` com invariants (sessões/duração/validade > 0, valor ≥ 0 em centavos); **`PackageTerms` VO imutável** (snapshot com `templateVersion` consumido pelo M05); CRUD pela psicóloga (`POST/PATCH /v1/packages`, activate/deactivate) com bloqueio otimista (422); evento único `PackageTemplateChanged.v1` com `change` discriminado; visibilidade: paciente só vê ATIVOS do único tenant ativo e não lê termos de inativo (404); **seed dos modelos demo Essencial/Completo** (idempotente, editáveis); vazamento entre tenants 404 neutro. Detalhes: [plano F1.6](plans/2026-12-10-fase1-catalog.md).
+
 ### 2.4. Não iniciado (dependências em ordem)
 
-1. `catalog` (M04) — depende de professionals (concluído).
-2. `packages/contracts` e `packages/ui` + shells `web-patient`/`web-admin` (M15/M16).
+1. `packages/contracts` e `packages/ui` + shells `web-patient`/`web-admin` (M15/M16).
 
 ## 3. Tarefas (kanban)
 
@@ -132,11 +133,17 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - [x] Testes: **286 no total** (93 unit + 193 int; +24 sobre a F1.4: CPF mod-11, FieldCipher round-trip/tamper/nonce/blind, duplicidade por tenant, mesmo e-mail em outro tenant OK, claim, vazamento 404 neutro, desativação preserva histórico, edição pelo dono, 401/403).
 - [x] Smoke real na 3000: psicóloga cria paciente com CPF (mascarado) → duplicidade 409 → busca → desativa/reativa → autocadastro com claim do mesmo patientId → `/me` vinculado — e auditoria: `cpf_enc` bytea 39B no banco, CPF completo zero ocorrências na API.
 
+### Concluídas na sessão 4, ciclo 4 (F1.6 — catalog M04)
+
+- [x] **F1.6 — módulo `catalog` (M04)**: migração `0011`; `PackageTemplate` + invariantes no domínio e no banco; `PackageTerms` imutável (snapshot p/ M05); CRUD completo pela psicóloga com version otimista; evento `PackageTemplateChanged.v1` (created/updated/activated/deactivated); catálogo do paciente só com ATIVOS; **seed demo Essencial/Completo idempotente**; anti-IDOR (404 neutro cross-tenant); achado: `@Inject` explícito obrigatório (ADR-0001 §3) — o teste de vazamento pegou um 500 de DI implícito — escopo/decisões em [`docs/plans/2026-12-10-fase1-catalog.md`](plans/2026-12-10-fase1-catalog.md).
+- [x] Testes: **305 no total** (100 unit + 205 int; +19 sobre a F1.5).
+- [x] Smoke real na 3000: catálogo pro (Essencial/Completo do seed) → create via API → paciente vê só ativos → inativar some da lista do paciente e `terms` vira 404.
+
 ### Pendentes (ordenadas por prioridade/dependência)
 
 - [ ] **Push inicial para o GitHub privado** — via interface no preview (usuário cola URL + PAT; a chave não passa pelo chat). Repo vazio com **nome `serena`** + PAT fine-grained (Contents: write) — ver runbook.
-- [ ] **F1.6** — módulo `catalog` (M04): `package_templates` com `version`, contratos imutáveis `PackageTerms` (snapshot), exemplos "Essencial"/"Completo" da spec, inativo não aparece ao paciente.
 - [ ] **F1.7** — `packages/contracts` (Zod + OpenAPI) e shells de `web-patient`/`web-admin`.
+- [ ] **InvitePatient** — template de convite em `notifications` (adiado da F1.5, D-F1.5-12; fazer junto com F1.7).
 - [ ] Dívidas menores: teste de migração incremental (hoje só "do zero" no global-setup; a F1.1 validou incremental manualmente no banco dev); rate limit por IP (hoje só por conta); limpeza/retenção de `outbox`/`processed_events` (Fase 6); `problem-details` traduz mensagens cruas de HttpException do Nest (menor); contador de último T do TOTP anti-replay de janela (Fase 6, se necessário).
 
 ## 4. Problemas identificados / fragilidades
@@ -157,6 +164,13 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 | P-12 | **Recycle do sandbox (2º, 2026-12-10 ~05:30) reverteu a árvore de trabalho ao estado pré-renomeio**: diretório voltou a `psicomanager/` sem `.git` e sem `node_modules`; o diretório `serena/` (pós-rename, commit `0af8f2e`), `scripts/refresh-bundle.sh` e os dirs vazios do PGDATA desapareceram de novo | Alta      | **Recuperado sem perdas** via `download/serena.bundle` (histórico completo com o renomeio; árvore antiga era exatamente `fdd9b27`, nada único foi perdido); PGDATA recuperado com dirs internos recriados + WAL replay — bancos `serena`/`serena_test` e migrações intactos da sessão 3; `refresh-bundle.sh` recriado (agora com `HEAD` explícito no bundle) e `apps/api/.env` recriado. Lição: o bundle pós-marco é a linha de vida — atualizar a cada commit |
 
 ## 5. Registro de alterações (changelog de sessões)
+
+### 2026-12-10 — Sessão 4, ciclo 4 (F1.6 — catalog M04)
+
+- **F1.6 implementada** (M04, spec §4.1 + §8.3): ver kanban §3 e [`docs/plans/2026-12-10-fase1-catalog.md`](plans/2026-12-10-fase1-catalog.md).
+- Testes: **305 no total** (100 unit + 205 int; +19 sobre a F1.5).
+- Validação: pipeline completo verde; migração `0011` no banco dev; smoke real na 3000 (seed demo → create → visibilidade do paciente → inativar → terms 404).
+- Achados: injeção SEM `@Inject` explícito falha silenciosamente como 500 (ADR-0001 §3) — capturado pelo teste de vazamento de tenant, não pelo typecheck.
 
 ### 2026-12-10 — Sessão 4, ciclo 3 (F1.5 — patients M03)
 
