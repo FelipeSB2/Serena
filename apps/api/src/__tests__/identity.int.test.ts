@@ -30,6 +30,8 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   resetResendCooldownSec: 120,
   cookieSecure: false,
   appBaseUrl: 'http://front-teste.local',
+  sandboxToolsEnabled: false,
+  sandboxRepoPath: '',
   ...over,
 });
 

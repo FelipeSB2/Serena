@@ -22,16 +22,15 @@ import type {
 } from '../modules/shared-kernel/public-api';
 import type { AppConfig } from './config/config';
 import { HealthController } from './http/health.controller';
+import { SandboxToolsController } from './http/sandbox-tools.controller';
 import { StatusController } from './http/status.controller';
 import { JobScheduler } from './jobs/job-scheduler';
 import { createLogger } from './logger';
+import { PLATFORM_TOKENS } from './tokens';
 
-export const PLATFORM_TOKENS = {
-  CONFIG: Symbol('AppConfig'),
-  POOL: Symbol('PgPool'),
-  OUTBOX_DISPATCHER: Symbol('OutboxDispatcher'),
-  JOB_SCHEDULER: Symbol('JobScheduler'),
-} as const;
+// Re-export para compatibilidade (testes importam daqui); a definição vive em ./tokens
+// para que controllers de http/ injetem a config sem ciclo de import com este módulo.
+export { PLATFORM_TOKENS };
 
 class PlatformLifecycle implements OnApplicationBootstrap, OnApplicationShutdown {
   constructor(
@@ -60,7 +59,12 @@ export class PlatformModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: PlatformModule,
-      controllers: [HealthController, StatusController],
+      controllers: [
+        HealthController,
+        StatusController,
+        // Ferramentas de desenvolvimento: rotas nem existem a menos que explicitamente ligadas.
+        ...(config.sandboxToolsEnabled ? [SandboxToolsController] : []),
+      ],
       providers: [
         { provide: PLATFORM_TOKENS.CONFIG, useValue: config },
         { provide: TOKENS.LOGGER, useFactory: () => createLogger(config.logLevel) },

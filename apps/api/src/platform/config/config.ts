@@ -31,6 +31,14 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   APP_BASE_URL: z.url().default('http://localhost:5173'),
+  // Ferramentas de desenvolvimento no sandbox (JAMAIS ligar em produção):
+  // expõem endpoints /sandbox/github/* e a seção de envio na página de status.
+  SANDBOX_TOOLS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  // Caminho absoluto do checkout git usado pelas ferramentas do sandbox.
+  SANDBOX_REPO_PATH: z.string().default(''),
 });
 
 export interface AppConfig {
@@ -47,6 +55,8 @@ export interface AppConfig {
   resetResendCooldownSec: number;
   cookieSecure: boolean;
   appBaseUrl: string;
+  sandboxToolsEnabled: boolean;
+  sandboxRepoPath: string;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -71,5 +81,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     resetResendCooldownSec: c.RESET_RESEND_COOLDOWN_SEC,
     cookieSecure: c.COOKIE_SECURE,
     appBaseUrl: c.APP_BASE_URL,
+    sandboxToolsEnabled: c.SANDBOX_TOOLS_ENABLED,
+    sandboxRepoPath: c.SANDBOX_REPO_PATH,
   };
 }
