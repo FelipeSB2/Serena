@@ -13,6 +13,7 @@ import type { UserDirectory } from './modules/professionals/public-api';
 import { PatientsModule } from './modules/patients/public-api';
 import { PATIENTS_TOKENS } from './modules/patients/public-api';
 import { CatalogModule } from './modules/catalog/public-api';
+import { PaymentsModule } from './modules/payments/public-api';
 import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
@@ -185,6 +186,7 @@ export class AppModule {
           accountDirectoryProvider: accountDirectoryProvider(),
         }),
         CatalogModule.register(),
+        PaymentsModule.register(),
       ],
       providers,
     };
