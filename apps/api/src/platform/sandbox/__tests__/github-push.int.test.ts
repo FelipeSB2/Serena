@@ -20,14 +20,14 @@ let repo: string;
 let tmpRoot: string;
 
 beforeAll(async () => {
-  work = await mkdtemp(path.join(tmpdir(), 'pm-git-test-'));
+  work = await mkdtemp(path.join(tmpdir(), 'serena-git-test-'));
   origin = path.join(work, 'origin.git');
   repo = path.join(work, 'repo');
   tmpRoot = path.join(work, 'tmp');
   await mkdir(tmpRoot);
   await exec('git', ['init', '--bare', '-b', 'main', origin]);
   await exec('git', ['init', '-b', 'main', repo]);
-  await exec('git', ['-C', repo, 'config', 'user.email', 'teste@psicomanager.local']);
+  await exec('git', ['-C', repo, 'config', 'user.email', 'teste@serena.local']);
   await exec('git', ['-C', repo, 'config', 'user.name', 'Teste']);
   await writeFile(path.join(repo, 'README.md'), '# teste\n');
   await exec('git', ['-C', repo, 'add', '.']);
@@ -40,7 +40,7 @@ afterAll(async () => {
 
 /** Nenhum resíduo do helper de credenciais (o único lugar onde o token tocou o disco). */
 async function expectNoHelperLeftovers(): Promise<void> {
-  const leftovers = (await readdir(tmpRoot)).filter((p) => p.startsWith('pm-push-'));
+  const leftovers = (await readdir(tmpRoot)).filter((p) => p.startsWith('serena-push-'));
   expect(leftovers).toEqual([]);
 }
 

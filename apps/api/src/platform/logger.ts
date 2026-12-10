@@ -3,7 +3,7 @@ import type { Logger } from './../modules/shared-kernel/public-api';
 
 /** Logger JSON (pino). Regra de ouro: sem PII, token, senha ou CPF nos campos. */
 export function createLogger(level: string): Logger {
-  const p = pino({ level, base: { service: 'psicomanager-api' } });
+  const p = pino({ level, base: { service: 'serena-api' } });
   return {
     debug: (msg, fields) => p.debug(fields ?? {}, msg),
     info: (msg, fields) => p.info(fields ?? {}, msg),

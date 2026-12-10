@@ -97,7 +97,7 @@ describe('COMPOSITION ROOT — HTTP → identity → DB → outbox → job → e
     expect(channel.sent).toHaveLength(1);
     expect(channel.sent[0]).toMatchObject({
       to: 'paciente@exemplo.com',
-      subject: 'PsicoManager — redefinição de senha',
+      subject: 'Serena — redefinição de senha',
     });
     expect(channel.sent[0]!.text).toContain('http://front-teste.local/redefinir-senha?token=');
 
@@ -163,7 +163,7 @@ describe('COMPOSITION ROOT — HTTP → identity → DB → outbox → job → e
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
     const body = await res.text();
-    expect(body).toContain('PsicoManager API');
+    expect(body).toContain('Serena API');
     expect(body).toContain('/v1/auth/register');
   });
 

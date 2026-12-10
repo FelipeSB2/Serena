@@ -26,11 +26,11 @@ type Template = (payload: Record<string, unknown>) => RenderedMessage;
  */
 const TEMPLATES: Record<string, Template> = {
   'skeleton.test-email': () => ({
-    subject: 'PsicoManager — e-mail de teste',
-    text: 'Este é um e-mail de teste do PsicoManager. Nenhuma informação clínica é enviada por este canal.',
+    subject: 'Serena — e-mail de teste',
+    text: 'Este é um e-mail de teste do Serena. Nenhuma informação clínica é enviada por este canal.',
   }),
   'identity.password-reset': (p) => ({
-    subject: 'PsicoManager — redefinição de senha',
+    subject: 'Serena — redefinição de senha',
     text:
       'Recebemos uma solicitação para redefinir a senha da sua conta.\n\n' +
       `Abra o link abaixo para criar uma nova senha (válido por 60 minutos):\n${String(p.link)}\n\n` +

@@ -9,7 +9,7 @@ export function renderStatusPage(toolsEnabled: boolean): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PsicoManager API</title>
+<title>Serena API</title>
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
@@ -52,7 +52,7 @@ export function renderStatusPage(toolsEnabled: boolean): string {
 </head>
 <body>
 <main>
-  <h1>PsicoManager API <span>· monólito modular</span></h1>
+  <h1>Serena API <span>· monólito modular</span></h1>
   <p class="desc">Gerenciamento de atendimentos psicológicos: pacotes, pagamentos, créditos e agendamentos.
   Esta página é um índice para humanos — as respostas da API são JSON (RFC 9457 em erros).</p>
 
@@ -85,7 +85,7 @@ ${
     <p id="repo-status">carregando estado do repositório local…</p>
     <form id="gh-push" autocomplete="off">
       <label for="gh-url">URL do repositório (privado)</label>
-      <input type="text" id="gh-url" placeholder="https://github.com/usuario/psicomanager" spellcheck="false">
+      <input type="text" id="gh-url" placeholder="https://github.com/usuario/serena" spellcheck="false">
       <label for="gh-branch">Branch</label>
       <input type="text" id="gh-branch" value="main" spellcheck="false">
       <label for="gh-token">Personal access token (fine-grained, Contents: read &amp; write)</label>
@@ -118,9 +118,9 @@ ${
       });
 
       // Conveniência: guarda APENAS a URL (não é segredo) para o próximo envio.
-      try { urlInput.value = localStorage.getItem("pm:gh-url") || ""; } catch (e) {}
+      try { urlInput.value = localStorage.getItem("serena:gh-url") || ""; } catch (e) {}
       urlInput.addEventListener("change", function () {
-        try { localStorage.setItem("pm:gh-url", urlInput.value); } catch (e) {}
+        try { localStorage.setItem("serena:gh-url", urlInput.value); } catch (e) {}
       });
 
       function show(cls, text) {

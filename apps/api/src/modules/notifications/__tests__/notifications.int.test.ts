@@ -52,7 +52,7 @@ describe('notifications', () => {
     expect(await sender(channel).execute()).toEqual({ sent: 1, failed: 0 });
     expect(channel.sent[0]).toMatchObject({
       to: 'paciente@exemplo.com',
-      subject: 'PsicoManager — e-mail de teste',
+      subject: 'Serena — e-mail de teste',
     });
     expect(channel.sent[0]!.text).toMatch(/Nenhuma informação clínica/);
     expect(await sender(channel).execute()).toEqual({ sent: 0, failed: 0 });

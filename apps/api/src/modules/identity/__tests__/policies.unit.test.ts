@@ -23,13 +23,7 @@ describe('política de senha (NIST 800-63B)', () => {
   });
 
   it('rejeita senhas triviais (case-insensitive)', () => {
-    for (const pw of [
-      'Password12',
-      'QWERTYUIOP12',
-      'senha123456',
-      'PsicoManager1',
-      '123456789012',
-    ]) {
+    for (const pw of ['Password12', 'QWERTYUIOP12', 'senha123456', 'Serena1', '123456789012']) {
       expect(() => assertAcceptablePassword(pw), pw).toThrowError(
         expect.objectContaining({ code: 'WEAK_PASSWORD' }),
       );

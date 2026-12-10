@@ -33,8 +33,8 @@ const TRIVIAL_PASSWORDS = new Set([
   'senha123',
   'senha123456',
   'senhaforte',
-  'psicomanager',
-  'psicomanager1',
+  'serena',
+  'serena1',
 ]);
 
 /**

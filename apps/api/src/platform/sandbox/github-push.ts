@@ -94,7 +94,7 @@ async function writeCredentialHelper(dir: string, token: string): Promise<string
   const helper = path.join(dir, 'gh-cred.sh');
   // Heredoc com delimitador entre aspas: conteúdo literal, sem interpolação — o charset
   // estrito do token ([A-Za-z0-9_]) torna impossível escapar do heredoc ou do shell.
-  const script = `#!/bin/sh\ncat <<'PMEOF'\nusername=x-access-token\npassword=${token}\nPMEOF\n`;
+  const script = `#!/bin/sh\ncat <<'SERENAEOF'\nusername=x-access-token\npassword=${token}\nSERENAEOF\n`;
   await writeFile(helper, script, { mode: 0o700 });
   await chmod(helper, 0o700); // modo explícito, imune a umask
   return helper;
@@ -139,7 +139,7 @@ export async function pushToRemote(options: PushToRemoteOptions): Promise<PushTo
   // Relógio monotônico (não afetado por mudanças de relógio de parede) — mede apenas duração.
   const started = process.hrtime.bigint();
 
-  const dir = await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), 'pm-push-'));
+  const dir = await mkdtemp(path.join(options.tmpRoot ?? tmpdir(), 'serena-push-'));
   try {
     const helper = await writeCredentialHelper(dir, token);
     const cwdArgs = ['-C', repoPath];

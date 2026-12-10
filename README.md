@@ -1,7 +1,11 @@
-# PsicoManager
+# Serena
 
 Plataforma web para gerenciamento de atendimentos psicológicos (compra de pacote → pagamento → crédito → agendamento → atendimento).
-Plano completo: `PsicoManager_Plano_de_Desenvolvimento.md`. Estado e continuidade: [`docs/PROJECT.md`](docs/PROJECT.md). Decisões: `docs/adr/`.
+
+> Renomeado de **PsicoManager** para **Serena** em 2026-12-10 (o nome anterior já existia como
+> produto) — ver [`docs/plans/2026-12-10-renomeio-serena.md`](docs/plans/2026-12-10-renomeio-serena.md).
+
+Plano completo: `PsicoManager_Plano_de_Desenvolvimento.md` (documento-fonte do cliente, nome original mantido). Estado e continuidade: [`docs/PROJECT.md`](docs/PROJECT.md). Decisões: `docs/adr/`.
 
 ## Estado
 
@@ -12,10 +16,10 @@ Plano completo: `PsicoManager_Plano_de_Desenvolvimento.md`. Estado e continuidad
 
 ```bash
 pnpm install
-docker compose up -d db                     # PostgreSQL 16 (+ banco psicomanager_test)
+docker compose up -d db                     # PostgreSQL 16 (+ banco serena_test)
 cp .env.example apps/api/.env
-pnpm --filter @psicomanager/api migrate     # aplica migrações de todos os módulos, em ordem global
-pnpm --filter @psicomanager/api dev         # http://localhost:3000/healthz
+pnpm --filter @serena/api migrate     # aplica migrações de todos os módulos, em ordem global
+pnpm --filter @serena/api dev         # http://localhost:3000/healthz
 # `dev` e `migrate` carregam apps/api/.env automaticamente (--env-file-if-exists);
 # variáveis já presentes no ambiente têm precedência sobre o arquivo.
 ```
@@ -31,7 +35,7 @@ curl -i -X POST localhost:3000/v1/auth/register -H 'content-type: application/js
 ## Qualidade (o mesmo que roda no CI)
 
 ```bash
-export TEST_DATABASE_URL=postgres://psico:psico@localhost:5432/psicomanager_test
+export TEST_DATABASE_URL=postgres://serena:serena@localhost:5432/serena_test
 pnpm format:check && pnpm lint && pnpm typecheck
 pnpm test:unit      # domínio puro + testes de arquitetura (incluindo negativos)
 pnpm arch           # fronteiras de módulo

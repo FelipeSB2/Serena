@@ -4,8 +4,8 @@ WORKDIR /repo
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile \
- && pnpm --filter @psicomanager/api build \
- && pnpm --filter @psicomanager/api deploy --prod /out
+ && pnpm --filter @serena/api build \
+ && pnpm --filter @serena/api deploy --prod /out
 
 FROM node:22-slim
 ENV NODE_ENV=production

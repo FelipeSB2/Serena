@@ -7,7 +7,7 @@ export default async function setup(): Promise<void> {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
     throw new Error(
-      'TEST_DATABASE_URL não definida. Ex.: postgres://psico:psico@localhost:5432/psicomanager_test (docker compose up -d db)',
+      'TEST_DATABASE_URL não definida. Ex.: postgres://serena:serena@localhost:5432/serena_test (docker compose up -d db)',
     );
   }
   const pool = new Pool({ connectionString: url });

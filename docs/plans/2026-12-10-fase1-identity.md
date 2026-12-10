@@ -43,8 +43,8 @@ Invariantes no banco: unicidade de e-mail case-insensitive; hashes únicos; toke
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `POST /v1/auth/register` `{name, email, password}`                      | 201 `{userId}` · 409 `EMAIL_ALREADY_REGISTERED` · 400 `INVALID_BODY`/`WEAK_PASSWORD`   |
 | `POST /v1/auth/login` `{email, password}`                               | 200 `{user}` + cookies · 401 `INVALID_CREDENTIALS`/`ACCOUNT_LOCKED` (com `retryAfter`) |
-| `POST /v1/auth/refresh` (cookie `pm_refresh`)                           | 200 + cookies rotacionados · 401 `SESSION_EXPIRED`                                     |
-| `POST /v1/auth/logout` (cookie `pm_access`)                             | 204 (idempotente)                                                                      |
+| `POST /v1/auth/refresh` (cookie `serena_refresh`)                       | 200 + cookies rotacionados · 401 `SESSION_EXPIRED`                                     |
+| `POST /v1/auth/logout` (cookie `serena_access`)                         | 204 (idempotente)                                                                      |
 | `POST /v1/auth/password/forgot` `{email}`                               | **202 sempre** (neutro)                                                                |
 | `POST /v1/auth/password/reset` `{token, newPassword}`                   | 204 · 401 `RESET_TOKEN_INVALID`/`RESET_TOKEN_EXPIRED` · 400 `WEAK_PASSWORD`            |
 | `POST /v1/auth/password/change` (auth) `{currentPassword, newPassword}` | 204 · 401 `INVALID_CREDENTIALS` · revoga as **outras** sessões                         |

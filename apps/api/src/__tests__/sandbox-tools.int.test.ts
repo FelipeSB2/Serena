@@ -75,7 +75,7 @@ async function start(config: AppConfig): Promise<string> {
 
 /** Checkout git mínimo e válido para os testes (um commit, branch main). */
 async function makeRepo(): Promise<string> {
-  work = await mkdtemp(path.join(tmpdir(), 'pm-sandbox-http-'));
+  work = await mkdtemp(path.join(tmpdir(), 'serena-sandbox-http-'));
   const repo = path.join(work, 'repo');
   await exec('git', ['init', '-b', 'main', repo]);
   await exec('git', ['-C', repo, 'config', 'user.email', 't@t.local']);
@@ -106,7 +106,7 @@ describe('ferramentas do sandbox via HTTP', () => {
     expect(status.status).toBe(404);
 
     const page = await (await fetch(`${base}/`)).text();
-    expect(page).toContain('PsicoManager API'); // página normal…
+    expect(page).toContain('Serena API'); // página normal…
     expect(page).not.toContain('/sandbox/github'); // …sem a seção de ferramentas
   });
 

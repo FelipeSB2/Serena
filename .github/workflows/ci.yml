@@ -11,15 +11,15 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: psico
-          POSTGRES_PASSWORD: psico
-          POSTGRES_DB: psicomanager_test
+          POSTGRES_USER: serena
+          POSTGRES_PASSWORD: serena
+          POSTGRES_DB: serena_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U psico -d psicomanager_test"
+          --health-cmd "pg_isready -U serena -d serena_test"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://psico:psico@localhost:5432/psicomanager_test
+      TEST_DATABASE_URL: postgres://serena:serena@localhost:5432/serena_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,7 +39,7 @@ jobs:
       - run: pnpm arch
       # 4/5. Integração com PostgreSQL real (concorrência, outbox, idempotência) e migrações do zero
       #      (test/global-setup.ts recria os schemas e aplica TODAS as migrações a cada execução)
-      - run: pnpm --filter @psicomanager/api exec vitest run --project integration
+      - run: pnpm --filter @serena/api exec vitest run --project integration
       # 6. Build de produção
       - run: pnpm build
 
@@ -60,4 +60,4 @@ jobs:
     needs: verify
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f apps/api/Dockerfile -t psicomanager-api:${{ github.sha }} .
+      - run: docker build -f apps/api/Dockerfile -t serena-api:${{ github.sha }} .

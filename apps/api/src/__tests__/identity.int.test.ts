@@ -119,7 +119,9 @@ describe('IDENTITY — registro, login e sessões', () => {
     });
 
     // Cookies com os atributos de segurança (ADR-0005 §2).
-    const [accessCookie] = login.headers.getSetCookie().filter((c) => c.startsWith('pm_access='));
+    const [accessCookie] = login.headers
+      .getSetCookie()
+      .filter((c) => c.startsWith('serena_access='));
     expect(accessCookie).toContain('HttpOnly');
     expect(accessCookie).toContain('SameSite=Lax');
     expect(accessCookie).not.toContain('Secure'); // COOKIE_SECURE=false no teste
@@ -130,11 +132,11 @@ describe('IDENTITY — registro, login e sessões', () => {
     expect(meBody.actor.role).toBe('PATIENT');
 
     // Refresh rotaciona os cookies.
-    const oldAccess = jar.get('pm_access');
+    const oldAccess = jar.get('serena_access');
     const refreshed = await s.post('/v1/auth/refresh', {}, jar);
     expect(refreshed.status).toBe(200);
-    expect(jar.get('pm_access')).toBeTruthy();
-    expect(jar.get('pm_access')).not.toBe(oldAccess);
+    expect(jar.get('serena_access')).toBeTruthy();
+    expect(jar.get('serena_access')).not.toBe(oldAccess);
 
     const logout = await s.post('/v1/auth/logout', {}, jar);
     expect(logout.status).toBe(204);

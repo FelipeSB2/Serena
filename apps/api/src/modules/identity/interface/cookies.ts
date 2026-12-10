@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
 
 /** Cookies de sessão (ADR-0005 §2): HttpOnly + SameSite=Lax; Secure via config. */
-export const ACCESS_COOKIE = 'pm_access';
-export const REFRESH_COOKIE = 'pm_refresh';
+export const ACCESS_COOKIE = 'serena_access';
+export const REFRESH_COOKIE = 'serena_refresh';
 
 export interface CookieOptions {
   secure: boolean;

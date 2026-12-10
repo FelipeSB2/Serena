@@ -1,17 +1,17 @@
-# Ambiente local: PostgreSQL (psicomanager) + banco separado para testes.
+# Ambiente local: PostgreSQL (serena) + banco separado para testes.
 services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_USER: psico
-      POSTGRES_PASSWORD: psico
-      POSTGRES_DB: psicomanager
+      POSTGRES_USER: serena
+      POSTGRES_PASSWORD: serena
+      POSTGRES_DB: serena
     ports: ['5432:5432']
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U psico -d psicomanager']
+      test: ['CMD-SHELL', 'pg_isready -U serena -d serena']
       interval: 5s
       timeout: 3s
       retries: 10
