@@ -1,3 +1,10 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+# pnpm >= 10 bloqueia scripts de build de dependências por padrão; no pnpm 12 isso é
+# ERRO em `pnpm install --frozen-lockfile` (ERR_PNPM_IGNORED_BUILDS). O esbuild precisa
+# de postinstall para baixar seu binário. Mantenha a lista minimalista e auditável
+# (gerada com `pnpm approve-builds`).
+allowBuilds:
+  esbuild: true
