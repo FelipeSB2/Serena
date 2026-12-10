@@ -1,7 +1,7 @@
 # Serena — Registro do Projeto (continuidade)
 
 > **Propósito:** este é o documento central de continuidade. Qualquer sessão nova começa aqui.
-> Última atualização: 2026-12-10 (sessão 6 — restauração do sandbox + plano Fase 2) · Mantenedor: agente de continuidade
+> Última atualização: 2026-12-10 (sessão 9 — Fase 2 completa: compra → pagamento → créditos) · Mantenedor: agente de continuidade
 > Documentos irmãos: [Plano de desenvolvimento](../../../upload/PsicoManager_Plano_de_Desenvolvimento.md) (fonte da verdade funcional) · `docs/adr/` (decisões estruturais) · `docs/plans/` (planos de ações complexas)
 
 ---
@@ -167,11 +167,20 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - [x] **Bug do login instantâneo** (relato do usuário: "loga e volta para a tela de login instantaneamente"): o painel de preview renderiza a aplicação num iframe (contexto third-party); o navegador não anexa cookies `SameSite=Lax` nesse contexto, o `/me` do `loadSession` dava 401, o `refresh` também, e a guarda redirecionava ao login. Correção (commit `27bbdbd`): `serena_access`/`serena_refresh` agora `HttpOnly` + `SameSite=None; Secure` **sempre**; a config `COOKIE_SECURE` foi removida (12 arquivos, edição mecânica) — ADR-0005 §2 reescrita com a análise de CSRF (API exclusivamente JSON; form cross-site não envia `content-type: application/json`).
 - [x] **Regressão E2E** `apps/e2e/tests/embed.spec.ts`: página em `localhost:3210` com iframe da app em `127.0.0.1:3100` (cross-site de propósito) — login dentro do frame + recarga completa do documento; 14/14 em test:ui. Pipeline 100% verde (205 int + 14 UI). Ao vivo no :3000: `Set-Cookie: … HttpOnly; Secure; SameSite=None` confirmado por curl.
 
+### Concluídas na sessão 9 (2026-12-10 — Fase 2 completa: aquisição, pagamento e créditos)
+
+- [x] **F2.1 payments (M06, migração 0012)**: ciclo de vida do pagamento com provider MANUAL — máquina de estados PENDING→CONFIRMED|REJECTED|CANCELLED, CONFIRMED→REFUNDED; UPDATE condicional (a 2ª confirmação concorrente é no-op sem evento); cobrança única por compra (UNIQUE reference); anti-IDOR 404 neutro; eventos PaymentChanged.v1 no outbox. 6 unit + 7 int (race real com 8 confirmações paraleis → exatamente 1 evento).
+- [x] **F2.2 credits (M07, migração 0013)**: lotes com validade própria (D-03) + ledger append-only revogado por TRIGGER no banco; conservação `available+reserved+consumed+expired = total` como CHECK atômico; idempotency_key UNIQUE (grant:<purchase_id>); job credits.expire-due (FOR UPDATE SKIP LOCKED, 2× = no-op); GET /v1/credits/me + histórico + ajuste manual (aditivo). 6 unit + 6 int — conservação, append-only e corrida de 6 grants provados no banco.
+- [x] **F2.3 purchases (M05, migrações 0014/0015/0016)**: snapshot imutável de termos (aceite por templateVersion — 409 TERMS_CHANGED se o modelo mudou); RequestPurchase com compra+pagamento na MESMA transação; handler OnPaymentChanged ativa (validade = confirmação + validityDays) e concede créditos com dupla idempotência (processed_events + grant key + UPDATE condicional); HandleRefund D-04 (REVERSE só dos disponíveis — nunca negativo); job D-13 expire-due (expira pendente + cancela pagamento; corrida com confirmação resolvida por UPDATE condicional) + warn-due-soon (aviso prévio UMA vez, expiry_warned_at). 5 unit + 8 int (race 8 confirmações → 1 ativação; snapshot sobrevive à edição do modelo; backdate D-13).
+- [x] **F2.4 notifications**: templates neutros de pagamento (instructions, confirmed CONSOLIDADO na ativação, pending-expiry-warning, expired) com BRL/datas pt-BR; porta estrutural PatientContactDirectory (patientId → e-mail) no composition root; 4 handlers com dedupeKey por compra. 5 unit + 2 int de ponta a ponta (e-mails capturados no canal em memória).
+- [x] **F2.5 web**: /admin/pagamentos real (filtro por situação, confirmar/rejeitar com motivo/estornar); /app Meus pacotes com saldo REAL, aceite explícito dos termos por pacote, confirmação do pedido com instruções e Meus pedidos; /app Início com saldo real (fim das fixtures de saldo). E2E purchase-flow.spec: ponta a ponta paciente → admin → paciente (saldo 4 + Ativo). 15 specs UI.
+- [x] **Métricas da fase**: 5 commits (um por módulo, pipeline 100% verde antes de cada); 250 testes (45 novos) + 15 E2E; migrações 0012–0016; 182 módulos no arch; dev migrado e API no ar com o fluxo completo.
+- Bugs corrigidos no caminho: INSERT de pagamento com placeholder faltando (bind 12×11); relógio fixo da API ancorado no agora real (guard de sessão consulta now() do banco); RETURNING ambíguo em CTE e quantidade movida lida do snapshot; CHECK total>0 barrava lote totalmente estornado (relaxado em 0015 — migrações aplicadas são imutáveis); handlers cross-módulo montados no purchases sobre tokens globais (padrão composition root).
+
 ### Pendentes (ordenadas por prioridade/dependência)
 
 - [ ] **Push inicial para o GitHub privado** — via interface no preview (usuário cola URL + PAT; a chave não passa pelo chat). Repo vazio com **nome `serena`** + PAT fine-grained (Contents: write) — ver runbook.
 - [ ] **F1.7 (restos)** — export OpenAPI dos contracts (CI compara com o anterior); template **InvitePatient** em `notifications` (adiado da F1.5, D-F1.5-12); trocar fixtures por dados reais conforme as Fases 2–6 forem construídas.
-- [ ] **Fase 2 (payments/purchases)** — plano aprovado: `docs/plans/2026-12-10-fase2-payments.md` (implementação nos próximos ciclos, um commit por módulo).
 - [ ] Dívidas menores: teste de migração incremental (hoje só "do zero" no global-setup; a F1.1 validou incremental manualmente no banco dev); rate limit por IP (hoje só por conta); limpeza/retenção de `outbox`/`processed_events` (Fase 6); `problem-details` traduz mensagens cruas de HttpException do Nest (menor); contador de último T do TOTP anti-replay de janela (Fase 6, se necessário); code-splitting dos bundles das SPAs (chunks > 500 kB, só warning).
 
 ## 4. Problemas identificados / fragilidades
@@ -206,6 +215,15 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - Ressalva honesta registrada: navegadores que bloqueiam cookies third-party integralmente (Safari/ITP) podem ainda exigir abrir o preview em aba própria — com None; Secure o Chrome padrão funciona embutido.
 
 ## 5. Registro de alterações (changelog de sessões)
+
+### 2026-12-10 — Sessão de continuidade 9 (Fase 2 completa)
+
+- **Fluxo §9.1 ponta a ponta**: compra com snapshot de termos → pagamento manual → confirmação da psicóloga → ativação idempotente + concessão de créditos (lotes com validade D-03) → e-mails neutros de pagamento → estorno D-04 com REVERSE e expiração D-13 com aviso prévio.
+- Novos módulos: `payments` (M06), `credits` (M07), `purchases` (M05) — schemas próprios (migrações 0012–0016), events PaymentChanged/PurchaseRequested/PurchaseActivated/PurchaseClosed/PurchaseRefunded/PurchaseExpired/PurchasePendingExpiryWarning/CreditsGranted/CreditsExpired/CreditsRevoked.
+- Novos endpoints: GET/POST /v1/payments/:id/{confirm,reject,cancel,refund}, GET /v1/payments; POST /v1/patients/me/purchases, GET /v1/patients/me/purchases, GET /v1/purchases(/:id); GET /v1/credits/me(/history), POST /v1/credits/manual-adjust.
+- Web: /admin/pagamentos real e /app com saldo/compra/Meus pedidos reais; fixtures de saldo aposentadas.
+- Testes: 250 (API) + 15 E2E — corridas reais (Promise.all) provando "exatamente uma concessão"; guardas de conservação e append-only provadas no banco; snapshot imutável sob edição do catálogo; job D-13 idempotente com backdate.
+- Pipeline 100% verde em todos os 5 commits; dev migrado; API :3000 com o fluxo ao vivo.
 
 ### 2026-12-10 — Sessão 6 (restauração do sandbox + plano Fase 2)
 
