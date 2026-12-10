@@ -1,7 +1,7 @@
 import type { Clock, IdGenerator, TransactionManager } from '../../shared-kernel/public-api';
 import type { Actor, Role } from '../domain/role';
 import { generateOpaqueToken, sha256Hex } from '../domain/tokens';
-import type { IdentityRepository, IssuedSession } from './ports';
+import type { IdentityRepository, IssuedSession, TenantDirectory } from './ports';
 
 export interface SessionConfig {
   accessTtlMs: number;
@@ -25,6 +25,8 @@ export class SessionService {
     private readonly clock: Clock,
     private readonly txm: TransactionManager,
     private readonly config: SessionConfig,
+    /** Porta p/ professionals (D-F1.4-5): opcional — null em testes unitários/sem tenant. */
+    private readonly tenants?: TenantDirectory | null,
   ) {}
 
   /** Emite uma nova sessão. Deve ser chamado DENTRO da transação do login. */
@@ -103,10 +105,14 @@ export class SessionService {
       const user = await this.repo.findById(found.userId);
       if (!user || user.status !== 'ACTIVE') return null;
       await this.repo.touchSession(found.id, this.clock.now());
+      // P-07 fechado (F1.4): o tenant vem da porta estrutural, nunca do token/req.
+      const professionalId = this.tenants
+        ? await this.tenants.getProfessionalIdForUser(user.id)
+        : null;
       return {
         userId: user.id,
         role: user.role,
-        professionalId: null, // P-07: preenchido quando `professionals` (M02) existir
+        professionalId,
         sessionId: found.id,
       } satisfies Actor;
     });

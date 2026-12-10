@@ -14,6 +14,7 @@ import { VerifyEmail } from '../application/verify-email';
 import { StartTwoFaSetup } from '../application/start-totp-setup';
 import { ActivateTwoFa } from '../application/activate-totp';
 import { CompleteTwoFaChallenge } from '../application/complete-two-fa-challenge';
+import { CompleteForcedPasswordChange } from '../application/complete-forced-password-change';
 import { DisableTwoFa } from '../application/disable-two-fa';
 import { RegenerateRecoveryCodes } from '../application/regenerate-recovery-codes';
 import type { IdentityRepository } from '../application/ports';
@@ -54,6 +55,10 @@ const twoFaDisableBody = z.object({
   code: z.string().min(6).max(32),
 });
 const recoveryCodesBody = z.object({ password: z.string().min(1).max(200) });
+const initialChangeBody = z.object({
+  changeToken: z.string().min(20).max(200),
+  newPassword: z.string().min(1).max(200),
+});
 
 function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
@@ -85,6 +90,8 @@ export class AuthController {
     @Inject(IDENTITY_TOKENS.DISABLE_2FA) private readonly disableTwoFaUseCase: DisableTwoFa,
     @Inject(IDENTITY_TOKENS.REGENERATE_RECOVERY)
     private readonly regenerateRecovery: RegenerateRecoveryCodes,
+    @Inject(IDENTITY_TOKENS.FORCED_CHANGE)
+    private readonly completeForcedChange: CompleteForcedPasswordChange,
     @Inject(IDENTITY_TOKENS.REPOSITORY) private readonly repo: IdentityRepository,
     @Inject(IDENTITY_TOKENS.COOKIE_SECURE) private readonly cookieSecure: boolean,
   ) {}
@@ -104,6 +111,7 @@ export class AuthController {
   ): Promise<
     | { user: { id: string; name: string; email: string; role: string } }
     | { twoFactorRequired: true; challengeToken: string }
+    | { passwordChangeRequired: true; changeToken: string }
   > {
     const body = parseOrThrow(loginBody, raw);
     const result = await this.loginUser.execute(body, {
@@ -113,6 +121,10 @@ export class AuthController {
     if (result.kind === 'totp-challenge') {
       // Nenhum cookie de sessão é emitido antes do segundo fator (F1.3).
       return { twoFactorRequired: true as const, challengeToken: result.challengeToken };
+    }
+    if (result.kind === 'forced-password-change') {
+      // F1.4: senha inicial de seed/convite — nenhuma sessão antes da troca.
+      return { passwordChangeRequired: true as const, changeToken: result.changeToken };
     }
     setSessionCookies(res, result.session, { secure: this.cookieSecure });
     return {
@@ -158,6 +170,26 @@ export class AuthController {
   @HttpCode(204)
   reset(@Body() raw: unknown): Promise<void> {
     return this.resetPassword.execute(parseOrThrow(resetBody, raw));
+  }
+
+  /** F1.4: troca obrigatória da senha inicial (seed/convite). Token uso único ⇒ sessão. */
+  @Post('password/initial-change')
+  @HttpCode(200)
+  async initialChange(
+    @Body() raw: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: { id: string; name: string; email: string; role: string } }> {
+    const body = parseOrThrow(initialChangeBody, raw);
+    const result = await this.completeForcedChange.execute(
+      { changeToken: body.changeToken, newPassword: body.newPassword },
+      { userAgent: req.headers['user-agent'], ip: req.ip },
+    );
+    setSessionCookies(res, result.session, { secure: this.cookieSecure });
+    const email = await this.repo.getContactEmail(result.userId);
+    return {
+      user: { id: result.userId, name: result.name, email: email ?? '', role: result.role },
+    };
   }
 
   @Post('password/change')

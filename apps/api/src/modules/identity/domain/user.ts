@@ -13,6 +13,8 @@ export interface UserAccount {
   failedAttempts: number;
   lockedUntil: Date | null;
   passwordChangedAt: Date;
+  /** F1.4: senha inicial (seed/convite) — nenhuma sessão é emitida antes da troca. */
+  mustChangePassword: boolean;
 }
 
 /** Normalização de e-mail — forma canônica usada em todas as consultas e no índice único. */

@@ -43,6 +43,8 @@ const schema = z.object({
   TOTP_ENC_KEY: z.string().min(1, 'TOTP_ENC_KEY é obrigatória (openssl rand -base64 32)'),
   TOTP_CHALLENGE_TTL_MIN: z.coerce.number().int().min(1).max(60).default(5),
   TOTP_ISSUER: z.string().min(1).max(50).default('Serena'),
+  // identity F1.4: token de troca obrigatória da senha inicial (seed/convite).
+  INITIAL_CHANGE_TTL_MIN: z.coerce.number().int().min(5).max(120).default(15),
   // Ferramentas de desenvolvimento no sandbox (JAMAIS ligar em produção):
   // expõem endpoints /sandbox/github/* e a seção de envio na página de status.
   SANDBOX_TOOLS_ENABLED: z
@@ -72,6 +74,7 @@ export interface AppConfig {
   totpEncKey: string;
   totpChallengeTtlMin: number;
   totpIssuer: string;
+  initialChangeTtlMin: number;
   sandboxToolsEnabled: boolean;
   sandboxRepoPath: string;
 }
@@ -103,6 +106,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     totpEncKey: c.TOTP_ENC_KEY,
     totpChallengeTtlMin: c.TOTP_CHALLENGE_TTL_MIN,
     totpIssuer: c.TOTP_ISSUER,
+    initialChangeTtlMin: c.INITIAL_CHANGE_TTL_MIN,
     sandboxToolsEnabled: c.SANDBOX_TOOLS_ENABLED,
     sandboxRepoPath: c.SANDBOX_REPO_PATH,
   };

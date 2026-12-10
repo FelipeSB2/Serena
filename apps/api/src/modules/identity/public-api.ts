@@ -15,12 +15,24 @@ export { lockDurationFor, LOCKOUT_STEPS } from './domain/lockout-policy';
 export { USER_REGISTERED } from './application/register';
 export { PASSWORD_RESET_REQUESTED } from './application/request-password-reset';
 export { EMAIL_VERIFICATION_REQUESTED } from './application/send-email-verification';
-export type { IdentityRepository, PasswordHasher, IssuedSession } from './application/ports';
+export type {
+  IdentityRepository,
+  PasswordHasher,
+  IssuedSession,
+  TenantDirectory,
+} from './application/ports';
 export { SessionService } from './application/session';
 export { AuthGuard, RequireRole } from './interface/auth.guard';
 export { IDENTITY_TOKENS } from './interface/tokens';
 export { IdentityModule } from './identity.module';
 export type { IdentityModuleOptions } from './identity.module';
+
+/**
+ * Adapters exportados para o composition root (precedente: canais de e-mail do
+ * notifications). O seed CLI (F1.4) monta os componentes reais fora do Nest.
+ */
+export { PgIdentityRepository } from './infrastructure/pg-identity-repository';
+export { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 
 /**
  * Diretório de contatos (usado pelo `notifications` via porta estrutural

@@ -37,6 +37,7 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   totpEncKey: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
   totpChallengeTtlMin: 5,
   totpIssuer: 'Serena',
+  initialChangeTtlMin: 15,
   sandboxToolsEnabled: false,
   sandboxRepoPath: '',
   ...over,

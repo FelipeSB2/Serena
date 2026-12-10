@@ -42,6 +42,7 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   totpEncKey: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
   totpChallengeTtlMin: 5,
   totpIssuer: 'Serena',
+  initialChangeTtlMin: 15,
   appBaseUrl: 'http://front-teste.local',
   sandboxToolsEnabled: false,
   sandboxRepoPath: '',

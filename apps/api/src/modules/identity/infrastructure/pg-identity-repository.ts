@@ -14,6 +14,7 @@ interface UserRow {
   failed_attempts: number;
   locked_until: Date | null;
   password_changed_at: Date;
+  must_change_password: boolean;
 }
 
 function toAccount(r: UserRow): UserAccount & { passwordHash: string } {
@@ -27,6 +28,7 @@ function toAccount(r: UserRow): UserAccount & { passwordHash: string } {
     failedAttempts: r.failed_attempts,
     lockedUntil: r.locked_until,
     passwordChangedAt: r.password_changed_at,
+    mustChangePassword: r.must_change_password,
     passwordHash: r.password_hash,
   };
 }
@@ -36,13 +38,19 @@ export class PgIdentityRepository implements IdentityRepository {
   constructor(private readonly db: Database) {}
 
   async insertUser(
-    u: UserAccount & { passwordHash: string; passwordChangedAt: Date; now: Date },
+    u: UserAccount & {
+      passwordHash: string;
+      passwordChangedAt: Date;
+      now: Date;
+      mustChangePassword?: boolean;
+    },
   ): Promise<boolean> {
     const res = await this.db.query(
       `INSERT INTO identity.users
          (id, email, name, role, status, password_hash, email_verified_at,
-          failed_attempts, locked_until, password_changed_at, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
+          failed_attempts, locked_until, password_changed_at, must_change_password,
+          created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
        ON CONFLICT (lower(email)) DO NOTHING`,
       [
         u.id,
@@ -55,6 +63,7 @@ export class PgIdentityRepository implements IdentityRepository {
         u.failedAttempts,
         u.lockedUntil,
         u.passwordChangedAt,
+        u.mustChangePassword ?? false,
         u.now,
       ],
     );
@@ -114,6 +123,53 @@ export class PgIdentityRepository implements IdentityRepository {
       [userId],
     );
     return rows[0]?.email ?? null;
+  }
+
+  // ---- troca obrigatória de senha inicial (F1.4) — mesmas técnicas dos demais tokens ----
+
+  async insertInitialChangeToken(
+    userId: string,
+    t: { id: string; tokenHash: string; expiresAt: Date },
+  ) {
+    await this.db.query(
+      `INSERT INTO identity.initial_change_tokens (id, user_id, token_hash, expires_at, created_at)
+       VALUES ($1,$2,$3,$4,now())`,
+      [t.id, userId, t.tokenHash, t.expiresAt],
+    );
+  }
+
+  async consumeInitialChangeToken(
+    tokenHash: string,
+    now: Date,
+  ): Promise<
+    { ok: true; userId: string } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'USED' }
+  > {
+    const claimed = await this.db.query<{ user_id: string; expires_at: Date }>(
+      `UPDATE identity.initial_change_tokens SET used_at=$2
+        WHERE token_hash=$1 AND used_at IS NULL
+        RETURNING user_id, expires_at`,
+      [tokenHash, now],
+    );
+    const row = claimed.rows[0];
+    if (!row) {
+      const existing = await this.db.query<{ expires_at: Date }>(
+        `SELECT expires_at FROM identity.initial_change_tokens WHERE token_hash=$1`,
+        [tokenHash],
+      );
+      if (existing.rows[0]) {
+        return { ok: false, reason: existing.rows[0].expires_at <= now ? 'EXPIRED' : 'USED' };
+      }
+      return { ok: false, reason: 'NOT_FOUND' };
+    }
+    if (row.expires_at <= now) return { ok: false, reason: 'EXPIRED' };
+    return { ok: true, userId: row.user_id };
+  }
+
+  async clearMustChangePassword(userId: string, now: Date): Promise<void> {
+    await this.db.query(
+      `UPDATE identity.users SET must_change_password=false, updated_at=$2 WHERE id=$1`,
+      [userId, now],
+    );
   }
 
   async createSession(s: {

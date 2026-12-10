@@ -19,6 +19,16 @@ export interface PasswordHasher {
   dummyHash(): Promise<string>;
 }
 
+/**
+ * Porta estrutural identity ← professionals (D-F1.4-5 do plano F1.4): preenche o tenant
+ * do `Actor`. O composition root liga ao repositório de `professionals` — identity NUNCA
+ * importa o módulo vizinho (padrão ADR-0005 §7).
+ */
+export interface TenantDirectory {
+  /** id do tenant de profissional do usuário; null quando o usuário não tem tenant. */
+  getProfessionalIdForUser(userId: string): Promise<string | null>;
+}
+
 /** Sessão emitida por login/refresh. Os valores brutos vão aos cookies; o banco guarda hashes. */
 export interface IssuedSession {
   sessionId: string;
@@ -48,7 +58,13 @@ export interface NewResetToken {
 export interface IdentityRepository {
   // usuários
   insertUser(
-    u: UserAccount & { passwordHash: string; passwordChangedAt: Date; now: Date },
+    u: UserAccount & {
+      passwordHash: string;
+      passwordChangedAt: Date;
+      now: Date;
+      /** F1.4: seed/convite pode exigir troca no primeiro login. */
+      mustChangePassword?: boolean;
+    },
   ): Promise<boolean>;
   findByEmail(email: string): Promise<(UserAccount & { passwordHash: string }) | null>;
   findById(id: string): Promise<(UserAccount & { passwordHash: string }) | null>;
@@ -112,6 +128,18 @@ export interface IdentityRepository {
     { ok: true; userId: string } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'USED' }
   >;
   markEmailVerified(userId: string, now: Date): Promise<void>;
+
+  // troca obrigatória de senha inicial (F1.4)
+  insertInitialChangeToken(userId: string, t: NewResetToken): Promise<void>;
+  /** Consome o token (uso único) e devolve o dono — mesmo contrato dos demais tokens. */
+  consumeInitialChangeToken(
+    tokenHash: string,
+    now: Date,
+  ): Promise<
+    { ok: true; userId: string } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'USED' }
+  >;
+  /** Limpa a obrigação de troca (após a senha nova ser persistida). */
+  clearMustChangePassword(userId: string, now: Date): Promise<void>;
 
   // 2FA TOTP (F1.3)
   /** Grava/substitui o secret pendente (cifrado — D-F1.3-2). Não habilita. */

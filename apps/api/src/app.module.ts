@@ -1,9 +1,15 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule, Provider } from '@nestjs/common';
+import type { Database } from './modules/shared-kernel/public-api';
 import { IDENTITY_TOKENS } from './modules/identity/public-api';
-import type { IdentityRepository } from './modules/identity/public-api';
+import { PgIdentityRepository } from './modules/identity/public-api';
+import type { IdentityRepository, TenantDirectory } from './modules/identity/public-api';
 import { EMAIL_VERIFICATION_REQUESTED } from './modules/identity/public-api';
 import { IdentityModule } from './modules/identity/identity.module';
+import { ProfessionalsModule } from './modules/professionals/public-api';
+import { PROFESSIONALS_TOKENS } from './modules/professionals/public-api';
+import { PgProfessionalsRepository } from './modules/professionals/public-api';
+import type { UserDirectory } from './modules/professionals/public-api';
 import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
@@ -23,6 +29,42 @@ import { PlatformModule } from './platform/platform.module';
 const PASSWORD_RESET_HANDLER = Symbol('PasswordResetHandlerRegistration');
 /** Registro do consumidor de EmailVerificationRequested.v1 (F1.2). */
 const EMAIL_VERIFICATION_HANDLER = Symbol('EmailVerificationHandlerRegistration');
+
+/**
+ * F1.4 (D-F1.4-5): adapters das portas estruturais identity ↔ professionals. Ambos são
+ * SELF-CONTAINED sobre TOKENS.DATABASE (@Global do PlatformModule) porque providers
+ * passados nas opções de um módulo só resolvem tokens globais no seu contexto. Cada
+ * adapter usa o repositório PG EXPORTADO pelo módulo dono — zero SQL cruzado aqui.
+ */
+function tenantDirectoryProvider(): Provider {
+  return {
+    provide: IDENTITY_TOKENS.TENANT_DIRECTORY,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database): TenantDirectory => {
+      const repo = new PgProfessionalsRepository(db);
+      return {
+        getProfessionalIdForUser: async (userId: string) =>
+          (await repo.findByUserId(userId))?.id ?? null,
+      };
+    },
+  };
+}
+
+function userDirectoryProvider(): Provider {
+  return {
+    provide: PROFESSIONALS_TOKENS.USER_DIRECTORY,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database): UserDirectory => {
+      const repo: Pick<IdentityRepository, 'findById'> = new PgIdentityRepository(db);
+      return {
+        getUserForProfessional: async (userId: string) => {
+          const u = await repo.findById(userId);
+          return u ? { id: u.id, role: u.role, status: u.status } : null;
+        },
+      };
+    },
+  };
+}
 
 /** Composition root: o único lugar que conhece todos os módulos e escolhe os adapters. */
 @Module({})
@@ -118,6 +160,11 @@ export class AppModule {
           totpEncKey: config.totpEncKey,
           totpChallengeTtlMs: config.totpChallengeTtlMin * 60_000,
           totpIssuer: config.totpIssuer,
+          initialChangeTtlMs: config.initialChangeTtlMin * 60_000,
+          tenantDirectoryProvider: tenantDirectoryProvider(),
+        }),
+        ProfessionalsModule.register({
+          userDirectoryProvider: userDirectoryProvider(),
         }),
       ],
       providers,

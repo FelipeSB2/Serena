@@ -9,7 +9,8 @@ import type { SessionService, SessionContext } from './session';
 /** Login em duas etapas (F1.3): sessão imediata OU desafio TOTP quando o 2FA está ativo. */
 export type LoginResult =
   | { kind: 'session'; session: IssuedSession; userId: string; role: string; name: string }
-  | { kind: 'totp-challenge'; challengeToken: string };
+  | { kind: 'totp-challenge'; challengeToken: string }
+  | { kind: 'forced-password-change'; changeToken: string };
 
 /**
  * Login com bloqueio progressivo por conta e resposta indistinguível para e-mail inexistente.
@@ -31,6 +32,7 @@ export class Login {
     private readonly sessions: SessionService,
     private readonly ids: IdGenerator,
     private readonly totpChallengeTtlMs: number,
+    private readonly initialChangeTtlMs: number,
   ) {}
 
   async execute(
@@ -62,6 +64,22 @@ export class Login {
     }
     if (user.status !== 'ACTIVE') {
       throw new UnauthenticatedError('INVALID_CREDENTIALS', 'E-mail ou senha incorretos.');
+    }
+
+    // F1.4: senha inicial de seed/convite — troca OBRIGATÓRIA antes de qualquer sessão
+    // ou desafio 2FA (ordem da D-F1.4-7). Token opaco, uso único, TTL curto.
+    if (user.mustChangePassword) {
+      const token = generateOpaqueToken();
+      const now = this.clock.now();
+      await this.txm.run(async () => {
+        await this.repo.registerSuccessfulLogin(user.id);
+        await this.repo.insertInitialChangeToken(user.id, {
+          id: this.ids.next(),
+          tokenHash: token.hash,
+          expiresAt: new Date(now.getTime() + this.initialChangeTtlMs),
+        });
+      });
+      return { kind: 'forced-password-change', changeToken: token.value };
     }
 
     const totp = await this.repo.getTotpAuth(user.id);

@@ -52,6 +52,7 @@ export class Register {
         emailVerifiedAt: null,
         failedAttempts: 0,
         lockedUntil: null,
+        mustChangePassword: false,
         passwordHash: await this.hasher.hash(input.password),
         passwordChangedAt: now,
         now,

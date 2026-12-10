@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import type { DynamicModule, Provider } from '@nestjs/common';
 import { TOKENS } from '../shared-kernel/public-api';
 import type {
@@ -17,12 +17,18 @@ import { ResetPassword } from './application/reset-password';
 import { SendEmailVerification } from './application/send-email-verification';
 import { SessionService } from './application/session';
 import { VerifyEmail } from './application/verify-email';
+import { CompleteForcedPasswordChange } from './application/complete-forced-password-change';
 import { StartTwoFaSetup } from './application/start-totp-setup';
 import { ActivateTwoFa } from './application/activate-totp';
 import { CompleteTwoFaChallenge } from './application/complete-two-fa-challenge';
 import { DisableTwoFa } from './application/disable-two-fa';
 import { RegenerateRecoveryCodes } from './application/regenerate-recovery-codes';
-import type { IdentityRepository, PasswordHasher, TotpSecretBox } from './application/ports';
+import type {
+  IdentityRepository,
+  PasswordHasher,
+  TenantDirectory,
+  TotpSecretBox,
+} from './application/ports';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 import { PgIdentityRepository } from './infrastructure/pg-identity-repository';
 import { AesGcmTotpSecretBox, parseTotpEncKey } from './infrastructure/totp-secret-box';
@@ -43,6 +49,13 @@ export interface IdentityModuleOptions {
   totpChallengeTtlMs: number;
   /** Emissor exibido no app autenticador (`otpauth://totp/<issuer>:<email>`). */
   totpIssuer?: string;
+  /** TTL do token de troca obrigatória da senha inicial (F1.4, D-F1.4-6). */
+  initialChangeTtlMs: number;
+  /**
+   * Porta estrutural p/ professionals (F1.4 D-F1.4-5): o composition root injeta o bridge.
+   * Default: null — resolveActor devolve professionalId null (testes/sem tenant).
+   */
+  tenantDirectoryProvider?: Provider;
   /** Permite trocar o hasher em testes (default: Argon2PasswordHasher). */
   passwordHasherProvider?: Provider;
 }
@@ -52,7 +65,13 @@ const HASHER = Symbol('PasswordHasher');
 /**
  * identity (M01). Casos de uso recebem portas; o módulo escolhe os adapters.
  * O AuthGuard depende do Reflector do Nest (injetado automaticamente).
+ *
+ * GLOBAL (F1.4, D-F1.4-13): todo módulo de negócio (professionals hoje; patients/catalog
+ * adiante) usa o AuthGuard/RequireRole — as exportações (SESSIONS/REPOSITORY) precisam ser
+ * resolvíveis no contexto de cada módulo consumidor. O grafo de imports continua
+ * governado pelo depcruise: acesso ao código apenas via public-api.
  */
+@Global()
 @Module({})
 export class IdentityModule {
   static register(options: IdentityModuleOptions): DynamicModule {
@@ -60,11 +79,16 @@ export class IdentityModule {
       provide: HASHER,
       useFactory: () => new Argon2PasswordHasher(),
     };
+    const tenantDirectory: Provider = options.tenantDirectoryProvider ?? {
+      provide: IDENTITY_TOKENS.TENANT_DIRECTORY,
+      useValue: null,
+    };
     return {
       module: IdentityModule,
       controllers: [AuthController],
       providers: [
         hasherProvider,
+        tenantDirectory,
         {
           provide: IDENTITY_TOKENS.REPOSITORY,
           inject: [TOKENS.DATABASE],
@@ -108,17 +132,26 @@ export class IdentityModule {
             TOKENS.ID_GENERATOR,
             TOKENS.CLOCK,
             TOKENS.TRANSACTION_MANAGER,
+            IDENTITY_TOKENS.TENANT_DIRECTORY,
           ],
           useFactory: (
             repo: IdentityRepository,
             ids: IdGenerator,
             clock: Clock,
             txm: TransactionManager,
+            tenants: TenantDirectory | null,
           ) =>
-            new SessionService(repo, ids, clock, txm, {
-              accessTtlMs: options.accessTtlMs,
-              refreshTtlMs: options.refreshTtlMs,
-            }),
+            new SessionService(
+              repo,
+              ids,
+              clock,
+              txm,
+              {
+                accessTtlMs: options.accessTtlMs,
+                refreshTtlMs: options.refreshTtlMs,
+              },
+              tenants,
+            ),
         },
         {
           provide: IDENTITY_TOKENS.LOGIN,
@@ -137,7 +170,34 @@ export class IdentityModule {
             txm: TransactionManager,
             sessions: SessionService,
             ids: IdGenerator,
-          ) => new Login(repo, hasher, clock, txm, sessions, ids, options.totpChallengeTtlMs),
+          ) =>
+            new Login(
+              repo,
+              hasher,
+              clock,
+              txm,
+              sessions,
+              ids,
+              options.totpChallengeTtlMs,
+              options.initialChangeTtlMs,
+            ),
+        },
+        {
+          provide: IDENTITY_TOKENS.FORCED_CHANGE,
+          inject: [
+            IDENTITY_TOKENS.REPOSITORY,
+            HASHER,
+            TOKENS.CLOCK,
+            TOKENS.TRANSACTION_MANAGER,
+            IDENTITY_TOKENS.SESSIONS,
+          ],
+          useFactory: (
+            repo: IdentityRepository,
+            hasher: PasswordHasher,
+            clock: Clock,
+            txm: TransactionManager,
+            sessions: SessionService,
+          ) => new CompleteForcedPasswordChange(repo, hasher, clock, txm, sessions),
         },
         {
           provide: IDENTITY_TOKENS.REQUEST_RESET,
