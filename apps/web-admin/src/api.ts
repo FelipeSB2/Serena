@@ -4,7 +4,6 @@ import {
   loginResponseSchema,
   meResponseSchema,
   packageListResponseSchema,
-  packageTemplateSchema,
   patientCreatedSchema,
   patientListResponseSchema,
   patientResponseSchema,
