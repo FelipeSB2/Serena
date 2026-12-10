@@ -3,15 +3,18 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createKit } from '../../../../test/kit';
-import { AppModule } from '../../../app.module';
-import type { AppConfig } from '../../../platform/config/config';
-import { configureApp } from '../../../platform/http/configure-app';
-import { PLATFORM_TOKENS } from '../../../platform/platform.module';
-import type { JobScheduler } from '../../../platform/jobs/job-scheduler';
-import { InMemoryEmailChannel, NOTIFICATION_TOKENS } from '../../notifications/public-api';
-import type { NotificationChannel, SendDueNotifications } from '../../notifications/public-api';
-import type { OutboxDispatcher } from '../../shared-kernel/public-api';
+import { createKit } from '../../test/kit';
+import { AppModule } from '../app.module';
+import type { AppConfig } from '../platform/config/config';
+import { configureApp } from '../platform/http/configure-app';
+import { PLATFORM_TOKENS } from '../platform/platform.module';
+import type { JobScheduler } from '../platform/jobs/job-scheduler';
+import { InMemoryEmailChannel, NOTIFICATION_TOKENS } from '../modules/notifications/public-api';
+import type {
+  NotificationChannel,
+  SendDueNotifications,
+} from '../modules/notifications/public-api';
+import type { OutboxDispatcher } from '../modules/shared-kernel/public-api';
 
 const kit = createKit();
 afterAll(() => kit.close());
