@@ -15,6 +15,7 @@ export interface PurchaseExpiredPayload {
   professionalId: string;
   patientId: string;
   templateId: string;
+  packageName: string;
 }
 
 /**
@@ -72,6 +73,7 @@ export class ExpireDuePurchases {
               professionalId: purchase.professionalId,
               patientId: purchase.patientId,
               templateId: purchase.templateId,
+              packageName: purchase.termsSnapshot.name,
             } satisfies PurchaseExpiredPayload,
             { tenantId: purchase.professionalId },
           ),

@@ -19,6 +19,7 @@ export interface PurchaseActivatedPayload {
   professionalId: string;
   patientId: string;
   templateId: string;
+  packageName: string;
   sessions: number;
   expiresAt: string | null;
   lotId: string;
@@ -108,6 +109,7 @@ export class OnPaymentChanged {
               professionalId: purchase.professionalId,
               patientId: purchase.patientId,
               templateId: purchase.templateId,
+              packageName: purchase.termsSnapshot.name,
               sessions: purchase.termsSnapshot.sessions,
               expiresAt: activated.expiresAt?.toISOString() ?? null,
               lotId,

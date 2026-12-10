@@ -23,6 +23,7 @@ import { ListPurchases } from './application/list-purchases';
 import { OnPaymentChanged } from './application/on-payment-changed';
 import { HandleRefund } from './application/handle-refund';
 import { ExpireDuePurchases } from './application/expire-due-purchases';
+import { WarnDuePurchases } from './application/warn-due-purchases';
 import type { PurchasesRepository } from './application/ports';
 import { PgPurchasesRepository } from './infrastructure/pg-purchases-repository';
 import { PurchasesController } from './interface/purchases.controller';
@@ -44,7 +45,12 @@ const HANDLER_REGISTRATIONS = Symbol('PurchasesHandlerRegistrations');
  */
 @Module({})
 export class PurchasesModule {
-  static register(options: { pendingExpiryDays: number; expirePollMs?: number }): DynamicModule {
+  static register(options: {
+    pendingExpiryDays: number;
+    expirePollMs?: number;
+    /** Antecedência do aviso prévio D-13 (dias antes do corte; default 2). */
+    warnLeadDays?: number;
+  }): DynamicModule {
     const providers: Provider[] = [
       {
         provide: PURCHASES_TOKENS.REPOSITORY,
@@ -270,14 +276,49 @@ export class PurchasesModule {
         },
       },
       {
+        provide: PURCHASES_TOKENS.WARN_DUE,
+        inject: [
+          PURCHASES_TOKENS.REPOSITORY,
+          TOKENS.TRANSACTION_MANAGER,
+          TOKENS.CLOCK,
+          TOKENS.EVENT_PUBLISHER,
+          TOKENS.EVENT_FACTORY,
+        ],
+        useFactory: (
+          repo: PurchasesRepository,
+          txm: TransactionManager,
+          clock: Clock,
+          publisher: EventPublisher,
+          events: EventFactory,
+        ) =>
+          new WarnDuePurchases(
+            repo,
+            txm,
+            clock,
+            publisher,
+            events,
+            options.pendingExpiryDays,
+            options.warnLeadDays ?? 2,
+          ),
+      },
+      {
         // Job D-13 (expira compras pendentes cujo prazo de pagamento venceu).
         provide: JOB_REGISTRATION,
-        inject: [TOKENS.JOB_REGISTRY, PURCHASES_TOKENS.EXPIRE_DUE],
-        useFactory: (jobs: JobRegistry, expireDue: ExpireDuePurchases) => {
+        inject: [TOKENS.JOB_REGISTRY, PURCHASES_TOKENS.EXPIRE_DUE, PURCHASES_TOKENS.WARN_DUE],
+        useFactory: (
+          jobs: JobRegistry,
+          expireDue: ExpireDuePurchases,
+          warnDue: WarnDuePurchases,
+        ) => {
           jobs.register({
             name: 'purchases.expire-due',
             intervalMs: options.expirePollMs ?? 60_000,
             run: async () => void (await expireDue.execute()),
+          });
+          jobs.register({
+            name: 'purchases.warn-due-soon',
+            intervalMs: options.expirePollMs ?? 60_000,
+            run: async () => void (await warnDue.execute()),
           });
           return true;
         },
@@ -288,7 +329,12 @@ export class PurchasesModule {
       module: PurchasesModule,
       controllers: [PurchasesController],
       providers,
-      exports: [PURCHASES_TOKENS.REPOSITORY, PURCHASES_TOKENS.LIST, PURCHASES_TOKENS.EXPIRE_DUE],
+      exports: [
+        PURCHASES_TOKENS.REPOSITORY,
+        PURCHASES_TOKENS.LIST,
+        PURCHASES_TOKENS.EXPIRE_DUE,
+        PURCHASES_TOKENS.WARN_DUE,
+      ],
     };
   }
 }

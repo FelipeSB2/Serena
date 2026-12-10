@@ -20,6 +20,7 @@ export interface PurchaseRequestedPayload {
   professionalId: string;
   patientId: string;
   templateId: string;
+  packageName: string;
   paymentId: string;
   amountCents: number;
   /** ISO da data-limite para pagamento (D-13) — para avisos futuros. */
@@ -142,6 +143,7 @@ export class RequestPurchase {
             professionalId: patient.professionalId,
             patientId: patient.id,
             templateId: template.id,
+            packageName: termsSnapshot.name,
             paymentId,
             amountCents: termsSnapshot.totalPriceCents,
             paymentDeadline: deadline.toISOString(),

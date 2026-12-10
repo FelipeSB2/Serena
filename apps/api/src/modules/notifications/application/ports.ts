@@ -47,3 +47,12 @@ export interface NotificationRepository {
 export interface RecipientDirectory {
   getContactEmail(userId: string): Promise<string | null>;
 }
+
+/**
+ * F2.4: resolve o e-mail de contato de um PACIENTE por id (eventos de compra
+ * carregam patientId, não userId). Mesma disciplina da porta acima — a
+ * implementação (patients) é injetada pelo composition root.
+ */
+export interface PatientContactDirectory {
+  getPatientContactEmail(patientId: string): Promise<string | null>;
+}

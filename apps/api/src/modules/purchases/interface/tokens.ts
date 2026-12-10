@@ -4,6 +4,7 @@ export const PURCHASES_TOKENS = {
   REQUEST: Symbol('RequestPurchase'),
   LIST: Symbol('ListPurchases'),
   EXPIRE_DUE: Symbol('ExpireDuePurchases'),
+  WARN_DUE: Symbol('WarnDuePurchases'),
   ON_PAYMENT_CHANGED: Symbol('OnPaymentChanged'),
   HANDLE_REFUND: Symbol('HandleRefund'),
 } as const;

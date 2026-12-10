@@ -43,4 +43,10 @@ export interface PurchasesRepository {
 
   /** Job D-13: pendentes cujo aceite venceu `deadline` — para expirar em lote. */
   findPendingDue(deadline: Date, limit: number): Promise<Purchase[]>;
+
+  /** Job D-13 (aviso prévio): pendentes ainda não avisadas cujo aceite é <= `from`. */
+  findPendingToWarn(from: Date, limit: number): Promise<Purchase[]>;
+
+  /** Marca o aviso de expiração (UPDATE condicional em expiry_warned_at IS NULL). */
+  markExpiryWarned(id: string, now: Date): Promise<Purchase | null>;
 }

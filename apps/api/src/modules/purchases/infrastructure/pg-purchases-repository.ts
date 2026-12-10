@@ -15,6 +15,7 @@ interface Row {
   cancelled_at: Date | null;
   rejected_at: Date | null;
   refunded_at: Date | null;
+  expiry_warned_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -40,7 +41,7 @@ function toDomain(r: Row): Purchase {
 
 const COLS = `id, professional_id, patient_id, template_id, terms_snapshot,
               terms_accepted_at, status, activated_at, expires_at, cancelled_at,
-              rejected_at, refunded_at, created_at, updated_at`;
+              rejected_at, refunded_at, expiry_warned_at, created_at, updated_at`;
 
 /** Implementação da porta sobre o schema `purchases` (tabela do próprio módulo). */
 export class PgPurchasesRepository implements PurchasesRepository {
@@ -181,5 +182,27 @@ export class PgPurchasesRepository implements PurchasesRepository {
       [deadline, limit],
     );
     return res.rows.map(toDomain);
+  }
+
+  async findPendingToWarn(from: Date, limit: number): Promise<Purchase[]> {
+    const res = await this.db.query<Row>(
+      `SELECT ${COLS} FROM purchases.purchases
+        WHERE status = 'PENDING_PAYMENT' AND expiry_warned_at IS NULL AND created_at <= $1
+        ORDER BY created_at
+        LIMIT $2`,
+      [from, limit],
+    );
+    return res.rows.map(toDomain);
+  }
+
+  async markExpiryWarned(id: string, now: Date): Promise<Purchase | null> {
+    const res = await this.db.query<Row>(
+      `UPDATE purchases.purchases
+         SET expiry_warned_at = $2, updated_at = $2
+       WHERE id = $1 AND status = 'PENDING_PAYMENT' AND expiry_warned_at IS NULL
+       RETURNING ${COLS}`,
+      [id, now],
+    );
+    return res.rows[0] ? toDomain(res.rows[0]) : null;
   }
 }

@@ -12,6 +12,7 @@ import { PgProfessionalsRepository } from './modules/professionals/public-api';
 import type { UserDirectory } from './modules/professionals/public-api';
 import { PatientsModule } from './modules/patients/public-api';
 import { PATIENTS_TOKENS } from './modules/patients/public-api';
+import { PgPatientsRepository } from './modules/patients/public-api';
 import { CatalogModule } from './modules/catalog/public-api';
 import { PaymentsModule } from './modules/payments/public-api';
 import { CreditsModule } from './modules/credits/public-api';
@@ -22,7 +23,15 @@ import {
   NOTIFICATION_TOKENS,
   OnEmailVerificationRequested,
   OnPasswordResetRequested,
+  OnPurchaseActivated,
+  OnPurchaseExpired,
+  OnPurchasePendingExpiryWarning,
+  OnPurchaseRequested,
   PASSWORD_RESET_REQUESTED_EVENT,
+  PURCHASE_ACTIVATED_EVENT,
+  PURCHASE_EXPIRED_EVENT,
+  PURCHASE_PENDING_EXPIRY_WARNING_EVENT,
+  PURCHASE_REQUESTED_EVENT,
 } from './modules/notifications/public-api';
 import type { EnqueueNotification } from './modules/notifications/public-api';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -35,6 +44,8 @@ import { PlatformModule } from './platform/platform.module';
 const PASSWORD_RESET_HANDLER = Symbol('PasswordResetHandlerRegistration');
 /** Registro do consumidor de EmailVerificationRequested.v1 (F1.2). */
 const EMAIL_VERIFICATION_HANDLER = Symbol('EmailVerificationHandlerRegistration');
+/** Registros dos consumidores de eventos de compra (F2.4 — e-mails de pagamento). */
+const PURCHASE_EMAIL_HANDLERS = Symbol('PurchaseEmailHandlersRegistration');
 
 /**
  * F1.4 (D-F1.4-5): adapters das portas estruturais identity ↔ professionals. Ambos são
@@ -84,11 +95,28 @@ function accountDirectoryProvider(): Provider {
   };
 }
 
+function patientDirectoryProvider(): Provider {
+  // F2.4: eventos de compra carregam patientId — o diretório de pacientes vem do
+  // módulo patients (repositório exportado; zero SQL cruzado aqui).
+  return {
+    provide: NOTIFICATION_TOKENS.PATIENT_DIRECTORY,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database) => {
+      const repo = new PgPatientsRepository(db);
+      return {
+        getPatientContactEmail: async (patientId: string) =>
+          (await repo.findById(patientId))?.email ?? null,
+      };
+    },
+  };
+}
+
 /** Composition root: o único lugar que conhece todos os módulos e escolhe os adapters. */
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     const providers: Provider[] = [
+      patientDirectoryProvider(),
       {
         // Ponte estrutural identity → notifications (ADR-0005 §7): o diretório de
         // destinatários é o repositório do identity; notifications não importa identity.
@@ -146,6 +174,41 @@ export class AppModule {
             EMAIL_VERIFICATION_REQUESTED,
             OnEmailVerificationRequested.HANDLER_NAME,
             (e) => handler.handle(e),
+          );
+          return true;
+        },
+      },
+      {
+        // F2.4: e-mails do fluxo de compra (instruções, confirmação consolidada,
+        // aviso de expiração e expiração) — todos ao PACIENTE da compra.
+        provide: PURCHASE_EMAIL_HANDLERS,
+        inject: [
+          TOKENS.EVENT_HANDLER_REGISTRY,
+          NOTIFICATION_TOKENS.ENQUEUE,
+          NOTIFICATION_TOKENS.PATIENT_DIRECTORY,
+        ],
+        useFactory: (
+          registry: EventHandlerRegistry,
+          enqueue: EnqueueNotification,
+          patients: { getPatientContactEmail(patientId: string): Promise<string | null> },
+        ) => {
+          const onRequested = new OnPurchaseRequested(enqueue, patients);
+          registry.register(PURCHASE_REQUESTED_EVENT, OnPurchaseRequested.HANDLER_NAME, (e) =>
+            onRequested.handle(e),
+          );
+          const onActivated = new OnPurchaseActivated(enqueue, patients);
+          registry.register(PURCHASE_ACTIVATED_EVENT, OnPurchaseActivated.HANDLER_NAME, (e) =>
+            onActivated.handle(e),
+          );
+          const onWarning = new OnPurchasePendingExpiryWarning(enqueue, patients);
+          registry.register(
+            PURCHASE_PENDING_EXPIRY_WARNING_EVENT,
+            OnPurchasePendingExpiryWarning.HANDLER_NAME,
+            (e) => onWarning.handle(e),
+          );
+          const onExpired = new OnPurchaseExpired(enqueue, patients);
+          registry.register(PURCHASE_EXPIRED_EVENT, OnPurchaseExpired.HANDLER_NAME, (e) =>
+            onExpired.handle(e),
           );
           return true;
         },

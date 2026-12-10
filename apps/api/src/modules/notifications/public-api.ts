@@ -1,4 +1,9 @@
-export type { NotificationChannel, OutgoingEmail, RecipientDirectory } from './application/ports';
+export type {
+  NotificationChannel,
+  OutgoingEmail,
+  RecipientDirectory,
+  PatientContactDirectory,
+} from './application/ports';
 export { EnqueueNotification } from './application/enqueue-notification';
 export type { EnqueueNotificationInput } from './application/enqueue-notification';
 export {
@@ -9,6 +14,13 @@ export {
   OnEmailVerificationRequested,
   EMAIL_VERIFICATION_REQUESTED_EVENT,
 } from './application/on-email-verification-requested';
+export { OnPurchaseRequested, PURCHASE_REQUESTED_EVENT } from './application/on-purchase-requested';
+export { OnPurchaseActivated, PURCHASE_ACTIVATED_EVENT } from './application/on-purchase-activated';
+export {
+  OnPurchasePendingExpiryWarning,
+  PURCHASE_PENDING_EXPIRY_WARNING_EVENT,
+} from './application/on-purchase-pending-expiry-warning';
+export { OnPurchaseExpired, PURCHASE_EXPIRED_EVENT } from './application/on-purchase-expired';
 export { SendDueNotifications } from './application/send-due-notifications';
 export type { SendDueOptions } from './application/send-due-notifications';
 export { PgNotificationRepository } from './infrastructure/pg-notification-repository';
@@ -22,4 +34,5 @@ export const NOTIFICATION_TOKENS = {
   ENQUEUE: Symbol('EnqueueNotification'),
   SEND_DUE: Symbol('SendDueNotifications'),
   RECIPIENT_DIRECTORY: Symbol('RecipientDirectory'),
+  PATIENT_DIRECTORY: Symbol('PatientContactDirectory'),
 } as const;

@@ -20,6 +20,24 @@ export interface RenderedMessage {
 
 type Template = (payload: Record<string, unknown>) => RenderedMessage;
 
+/** R$ em centavos → "R$ 800,00" (§8.3 — dinheiro só sai formatado, nunca float). */
+function brl(cents: unknown): string {
+  const n = typeof cents === 'number' && Number.isInteger(cents) ? cents : 0;
+  return `R$ ${(n / 100).toFixed(2).replace('.', ',')}`;
+}
+
+function isoDate(v: unknown): string {
+  const d = typeof v === 'string' ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : '—';
+}
+
 /**
  * Catálogo de templates. Regra (spec §12): conteúdo NEUTRO — nada de dados clínicos nem detalhes
  * desnecessários. Adicionar uma notificação = adicionar uma linha aqui (+ o mapa evento→destinatário).
@@ -44,6 +62,44 @@ const TEMPLATES: Record<string, Template> = {
       `Abra o link abaixo (válido por 24 horas):\n${String(p.link)}\n\n` +
       'Se você não criou esta conta, ignore este e-mail.\n' +
       'Por segurança, esta mensagem não contém nenhum dado clínico.',
+  }),
+  // F2.4 — templates de pagamento/compra (plano Fase 2 §2.4; conteúdo neutro, sem dados clínicos).
+  'purchases.payment-instructions': (p) => ({
+    subject: 'Serena — como pagar seu pacote',
+    text:
+      'Recebemos o seu pedido do pacote. Para concluir, combine o pagamento com a sua psicóloga.\n\n' +
+      `Pacote: ${String(p.packageName)}\n` +
+      `Valor: ${brl(p.amountCents)}\n` +
+      `Prazo para pagamento: ${isoDate(p.paymentDeadline)}\n\n` +
+      'Após o recebimento, ela confirma por aqui e seus créditos de sessões ficam disponíveis.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'purchases.payment-confirmed': (p) => ({
+    subject: 'Serena — pagamento confirmado',
+    text:
+      'Seu pagamento foi confirmado e o pacote está ativo!\n\n' +
+      `Pacote: ${String(p.packageName)}\n` +
+      `Créditos disponíveis: ${String(p.sessions)} sessões\n` +
+      `Válido até: ${isoDate(p.expiresAt)}\n\n` +
+      'Você já pode agendar usando seus créditos no aplicativo.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'purchases.pending-expiry-warning': (p) => ({
+    subject: 'Serena — seu pedido expira em breve',
+    text:
+      'O seu pedido de pacote ainda está aguardando pagamento e expira em breve.\n\n' +
+      `Pacote: ${String(p.packageName)}\n` +
+      `Prazo para pagamento: ${isoDate(p.paymentDeadline)}\n\n` +
+      'Se o pagamento não for confirmado até lá, o pedido é cancelado automaticamente.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'purchases.expired': (p) => ({
+    subject: 'Serena — pedido expirado',
+    text:
+      'O seu pedido de pacote expirou por falta de pagamento e foi cancelado.\n\n' +
+      `Pacote: ${String(p.packageName)}\n\n` +
+      'Se ainda tiver interesse, faça um novo pedido no aplicativo.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
   }),
 };
 

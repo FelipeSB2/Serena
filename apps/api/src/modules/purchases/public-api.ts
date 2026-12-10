@@ -28,6 +28,11 @@ export { PURCHASE_REFUNDED, HandleRefund } from './application/handle-refund';
 export type { PurchaseRefundedPayload } from './application/handle-refund';
 export { PURCHASE_EXPIRED_EVENT, ExpireDuePurchases } from './application/expire-due-purchases';
 export type { PurchaseExpiredPayload } from './application/expire-due-purchases';
+export {
+  PURCHASE_PENDING_EXPIRY_WARNING,
+  WarnDuePurchases,
+} from './application/warn-due-purchases';
+export type { PurchasePendingExpiryWarningPayload } from './application/warn-due-purchases';
 export { ListPurchases } from './application/list-purchases';
 export type { PurchaseListFilters, PurchasesRepository } from './application/ports';
 export { PURCHASES_TOKENS } from './interface/tokens';
