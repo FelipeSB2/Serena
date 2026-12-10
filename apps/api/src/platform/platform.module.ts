@@ -22,6 +22,7 @@ import type {
 } from '../modules/shared-kernel/public-api';
 import type { AppConfig } from './config/config';
 import { HealthController } from './http/health.controller';
+import { StatusController } from './http/status.controller';
 import { JobScheduler } from './jobs/job-scheduler';
 import { createLogger } from './logger';
 
@@ -59,7 +60,7 @@ export class PlatformModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: PlatformModule,
-      controllers: [HealthController],
+      controllers: [HealthController, StatusController],
       providers: [
         { provide: PLATFORM_TOKENS.CONFIG, useValue: config },
         { provide: TOKENS.LOGGER, useFactory: () => createLogger(config.logLevel) },

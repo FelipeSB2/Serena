@@ -155,6 +155,16 @@ describe('COMPOSITION ROOT — HTTP → identity → DB → outbox → job → e
     expect(await (await fetch(`${s.base}/readyz`)).json()).toEqual({ status: 'ready' });
   });
 
+  it('índice legível em GET / responde 200 com HTML (raiz da API, p/ health checks HTTP simples)', async () => {
+    const s = await start(new InMemoryEmailChannel());
+    const res = await fetch(`${s.base}/`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const body = await res.text();
+    expect(body).toContain('PsicoManager API');
+    expect(body).toContain('/v1/auth/register');
+  });
+
   it('desligamento gracioso encerra jobs e pool sem erro', async () => {
     const s = await start(new InMemoryEmailChannel(), baseConfig({ jobsEnabled: true }));
     await criarContaEDispararReset(s);
