@@ -57,6 +57,14 @@ export function renderStatusPage(toolsEnabled: boolean): string {
   Esta página é um índice para humanos — as respostas da API são JSON (RFC 9457 em erros).</p>
 
   <section>
+    <h2>Interfaces (ConexãoBem)</h2>
+    <table>
+      <tr><th><a href="/app">Portal do Paciente</a></th><td>Área do paciente (M15) — mobile-first: sessões, pacotes, agendamento.</td></tr>
+      <tr><th><a href="/admin">Painel da Psicóloga</a></th><td>Área administrativa (M16) — agenda, pacientes, pacotes, relatórios.</td></tr>
+    </table>
+  </section>
+
+  <section>
     <h2>Saúde</h2>
     <table>
       <tr><th><a href="/healthz">GET /healthz</a></th><td>Liveness — o processo responde.</td></tr>

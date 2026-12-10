@@ -7,3 +7,5 @@ coverage
 .DS_Store
 .stryker-tmp
 reports
+test-results
+playwright-report

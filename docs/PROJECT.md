@@ -1,18 +1,18 @@
 # Serena — Registro do Projeto (continuidade)
 
 > **Propósito:** este é o documento central de continuidade. Qualquer sessão nova começa aqui.
-> Última atualização: 2026-12-10 (sessão 4 — ciclo cron: F1.4 + F1.5 + F1.6) · Mantenedor: agente de continuidade
+> Última atualização: 2026-12-10 (sessão 5 — interfaces ConexãoBem + testes de UI) · Mantenedor: agente de continuidade
 > Documentos irmãos: [Plano de desenvolvimento](../../../upload/PsicoManager_Plano_de_Desenvolvimento.md) (fonte da verdade funcional) · `docs/adr/` (decisões estruturais) · `docs/plans/` (planos de ações complexas)
 
 ---
 
 ## 1. Estado atual (visão de alto nível)
 
-| Fase (plano §15)               | Estado                   | Observações                                                                                                                                           |
-| ------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0 — Fundação**               | **Concluída e validada** | Walking skeleton cumpriu seu papel e foi removido na F1.1                                                                                             |
-| **1 — Identidade e cadastros** | **Em andamento**         | **F1.1 `identity`, F1.2 e-mail, F1.3 2FA, F1.4 `professionals`, F1.5 `patients` e F1.6 `catalog` concluídas**; F1.7 pendente (contracts + shells web) |
-| 2–6                            | Não iniciadas            | —                                                                                                                                                     |
+| Fase (plano §15)               | Estado                   | Observações                                                                                                                                                                                                                                                                |
+| ------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0 — Fundação**               | **Concluída e validada** | Walking skeleton cumpriu seu papel e foi removido na F1.1                                                                                                                                                                                                                  |
+| **1 — Identidade e cadastros** | **Em andamento**         | **F1.1 `identity`, F1.2 e-mail, F1.3 2FA, F1.4 `professionals`, F1.5 `patients` e F1.6 `catalog` concluídas**; F1.7 majoritariamente concluída (contracts Zod + SPAs `web-patient`/`web-admin` + testes de UI Playwright — pendente apenas export OpenAPI + InvitePatient) |
+| 2–6                            | Não iniciadas            | Telas de demonstração das Fases 2–6 já existem nas SPAs (fixtures sinalizados)                                                                                                                                                                                             |
 
 **Validação executada em 2026-12-10 (sessão 1, ambiente local, PostgreSQL 16 real):**
 `pnpm install` ok (após fix do `allowBuilds`) · `format:check`, `lint`, `typecheck`, `arch` ok · 80 testes passando (39 unit + 41 integração) · `build` ok · migrações aplicadas do zero e incremental · API sobe (`/healthz`, `/readyz`) · fluxo real de recuperação de senha validado ponta a ponta (endpoint → identity → DB → outbox → job → e-mail) · idempotência de API verificada no diagnóstico da Fase 0.
@@ -139,12 +139,24 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - [x] Testes: **305 no total** (100 unit + 205 int; +19 sobre a F1.5).
 - [x] Smoke real na 3000: catálogo pro (Essencial/Completo do seed) → create via API → paciente vê só ativos → inativar some da lista do paciente e `terms` vira 404.
 
+### Concluídas na sessão 5 (2026-12-10 — interfaces ConexãoBem + testes de UI)
+
+- [x] **F1.7 (núcleo) — pacotes web + testes de UI**, por instrução direta do usuário (imagem de referência "Interface ConexãoBem para Saúde Mental"):
+  - `packages/contracts` — schemas Zod espelhando os controllers + `apiFetch` (problem+json) + fixtures das Fases 2–6 (única fonte de dado fake).
+  - `packages/ui` — design system ConexãoBem (tokens Tailwind v4 `@theme`, lótus, Button/Input/Field/Card/Badge/Tabs/Dialog/Avatar/Progress/Alert/EmptyState; Radix só em Dialog/Tabs).
+  - `apps/web-patient` (M15, `/app`, mobile-first): login (3 desfechos reais: sessão/2FA/troca forçada), cadastro, verificação de e-mail, recuperação de senha, onboarding de paciente, home (saldo/agendar/próximos/atalhos), agendar (calendário+horários), confirmação, histórico (tabs), pacotes, perfil (troca de senha + 2FA com QR e códigos de recuperação).
+  - `apps/web-admin` (M16, `/admin`, desktop): login com **troca de senha inicial obrigatória do seed (F1.4)**, agenda Dia/Semana/Mês (fixture), pacientes (lista/busca/cadastro/detalhe/ativar-desativar — REAIS), pacotes (CRUD real F1.6), pagamentos (empty-state honesto), relatórios (KPIs + gráfico SVG), notificações (feed), configurações (perfil real + 2FA).
+  - `apps/e2e` — **testes de UI Playwright** (13 specs) contra API real + PG real (porta 3100, banco `serena_test` resetado a cada run): landing, portal (cadastro/login/2FA-fallback/onboarding/navegação/logout) e painel (troca forçada → agenda → CRUD real → deep-links). Pipeline ganha etapas `build:web` e `test:ui`; CI idem (com `playwright install chromium`).
+  - API: `platform/http/spa.middleware.ts` serve os `dist` em `/app` e `/admin` com fallback SPA (D-W-3 — a porta 3000 é a única exposta); landing `GET /` ganhou os cartões de acesso às duas áreas (interface GitHub intacta).
+- [x] Recuperação P-12 (3º recycle): `.git` restaurado do `serena.bundle` (HEAD `80001fc`), PG recuperado (dirs internos + porta 54329), banco `serena_test` corrompido recriado (catálogo `cache lookup failed` — P-13).
+- [x] Demo no preview: `scripts/demo-seed.mjs` (fora do repo) popula profissional `psicologa@serena.local` + 3 pacientes + conta demo do paciente.
+
 ### Pendentes (ordenadas por prioridade/dependência)
 
 - [ ] **Push inicial para o GitHub privado** — via interface no preview (usuário cola URL + PAT; a chave não passa pelo chat). Repo vazio com **nome `serena`** + PAT fine-grained (Contents: write) — ver runbook.
-- [ ] **F1.7** — `packages/contracts` (Zod + OpenAPI) e shells de `web-patient`/`web-admin`.
-- [ ] **InvitePatient** — template de convite em `notifications` (adiado da F1.5, D-F1.5-12; fazer junto com F1.7).
-- [ ] Dívidas menores: teste de migração incremental (hoje só "do zero" no global-setup; a F1.1 validou incremental manualmente no banco dev); rate limit por IP (hoje só por conta); limpeza/retenção de `outbox`/`processed_events` (Fase 6); `problem-details` traduz mensagens cruas de HttpException do Nest (menor); contador de último T do TOTP anti-replay de janela (Fase 6, se necessário).
+- [ ] **F1.7 (restos)** — export OpenAPI dos contracts (CI compara com o anterior); template **InvitePatient** em `notifications` (adiado da F1.5, D-F1.5-12); trocar fixtures por dados reais conforme as Fases 2–6 forem construídas.
+- [ ] **Fase 2 (payments/purchases)** — próximo módulo do plano; a tela `/admin/pagamentos` já aponta o empty-state.
+- [ ] Dívidas menores: teste de migração incremental (hoje só "do zero" no global-setup; a F1.1 validou incremental manualmente no banco dev); rate limit por IP (hoje só por conta); limpeza/retenção de `outbox`/`processed_events` (Fase 6); `problem-details` traduz mensagens cruas de HttpException do Nest (menor); contador de último T do TOTP anti-replay de janela (Fase 6, se necessário); code-splitting dos bundles das SPAs (chunks > 500 kB, só warning).
 
 ## 4. Problemas identificados / fragilidades
 
@@ -162,8 +174,20 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 | P-10 | Sandbox injeta `DATABASE_URL` próprio (SQLite do template) no ambiente, que vence `--env-file`                                                                                                                                                                                                              | Baixa     | Mitigado: `run-api.sh` exporta a URL do PG embutido explicitamente                                                                                                                                                                                                                                                                                                                                                                                             |
 | P-11 | **Recycle do sandbox perdeu arquivos** (2026-12-10 ~04:37): `.git` interno, parte dos fontes, `node_modules`, `~/.cache`, dirs vazios do PG e `apps/api/.env`; a sincronização de restauração completou após a primeira inspeção (arquivos "voltaram" sozinhos minutos depois)                              | Alta      | **Recuperado sem perdas** via `psicomanager.bundle` (nome da época) + reinstalação + recriação de dirs/env. Mitigações: `scripts/refresh-bundle.sh` após cada marco; push para GitHub (definitivo); scripts de ambiente auto-corretivos                                                                                                                                                                                                                        |
 | P-12 | **Recycle do sandbox (2º, 2026-12-10 ~05:30) reverteu a árvore de trabalho ao estado pré-renomeio**: diretório voltou a `psicomanager/` sem `.git` e sem `node_modules`; o diretório `serena/` (pós-rename, commit `0af8f2e`), `scripts/refresh-bundle.sh` e os dirs vazios do PGDATA desapareceram de novo | Alta      | **Recuperado sem perdas** via `download/serena.bundle` (histórico completo com o renomeio; árvore antiga era exatamente `fdd9b27`, nada único foi perdido); PGDATA recuperado com dirs internos recriados + WAL replay — bancos `serena`/`serena_test` e migrações intactos da sessão 3; `refresh-bundle.sh` recriado (agora com `HEAD` explícito no bundle) e `apps/api/.env` recriado. Lição: o bundle pós-marco é a linha de vida — atualizar a cada commit |
+| P-13 | **3º recycle (2026-12-10 ~08:20)**: `.git` sumiu de novo e o catálogo do banco `serena_test` corrompeu (`cache lookup failed for relation` no global-setup — DROP SCHEMA nem rodava)                                                                                                                        | Alta      | **Recuperado**: clone do `serena.bundle` (HEAD `80001fc` com F1.2–F1.6 — nada perdido), `DROP DATABASE serena_test` + recreate resolveu a corrupção de catálogo; PG renomeado de volta à porta 54329. O `e2e-server.mjs` agora derruba TODOS os schemas por módulo (não só `public`) e limpa órfãos da porta 3100 no boot                                                                                                                                      |
+| P-14 | Classes Tailwind usadas só em `packages/ui` não eram geradas — `@source "../../../../packages/ui/src"` apontava 1 nível acima do repo (fora); sintoma: inputs sem padding (ícone sobre o texto), descoberto na inspeção visual com VLM, não pelos testes E2E                                                | Média     | **Corrigido** (`../../../packages/ui/src` nos dois apps + verificação geométrica no DOM: padding 44px, ícone termina em 32px). Lição: teste de UI funcional não cobre estilo — inspeção visual periódica vale ouro                                                                                                                                                                                                                                             |
 
 ## 5. Registro de alterações (changelog de sessões)
+
+### 2026-12-10 — Sessão 5 (interfaces ConexãoBem + testes de UI)
+
+**Gatilho:** instrução direta do usuário — "até agora não vi nada sobre a interface gráfica… enviei uma imagem… usar como referência… cadê os testes de UI?". Antecipou a metade "shells web" da F1.7 (regra do ciclo cron: instrução de usuário vence a ordem do kanban). Escopo e decisões em [`docs/plans/2026-12-10-fase1-web-shells.md`](plans/2026-12-10-fase1-web-shells.md).
+
+**Entregue:** `packages/contracts` (Zod + fixtures) · `packages/ui` (design system ConexãoBem) · `apps/web-patient` (M15) · `apps/web-admin` (M16) · `apps/e2e` (Playwright) · middleware SPA na API (portas `/app` e `/admin`) · etapas `build:web`/`test:ui` no pipeline e no CI · landing com acesso às duas áreas. Fluxos reais onde o backend existe (auth/2FA/troca forçada/pacientes/catálogo/perfil); fixtures sinalizados com badge "Demonstração" onde o módulo é Fase 2–6.
+
+**Validação:** pipeline completo verde — format · lint (raiz nova p/ web + api própria) · typecheck (7 pacotes) · 100 unit API + 6 contracts · arch (154 módulos, 0 violações) · 205 testes API · build + build:web · **13 testes de UI E2E** (API real em :3100, banco resetado por run). Inspeção visual das telas-chave contra a referência (VLM) — 2 defeitos encontrados e corrigidos (P-14 padding/`@source`; capitalização e respiro da agenda). Smoke real no preview 3000: login psicóloga (troca forçada) → 3 pacientes criados via UI/API → pacotes do seed visíveis → conta paciente demo com claim.
+
+**Ambiente:** 3º recycle do sandbox no início da sessão (P-13) — `.git` restaurado do bundle, `serena_test` corrompido recriado, PG de volta na 54329. Credenciais de demonstração (NÃO são segredos; banco de demo): painel `psicologa@serena.local` / `ConexaoBem#Demo-Nova` · portal `maria@conexao.bem` / `Paciente#Demo-2026`.
 
 ### 2026-12-10 — Sessão 4, ciclo 4 (F1.6 — catalog M04)
 

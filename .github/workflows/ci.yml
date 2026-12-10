@@ -40,7 +40,13 @@ jobs:
       # 4/5. Integração com PostgreSQL real (concorrência, outbox, idempotência) e migrações do zero
       #      (test/global-setup.ts recria os schemas e aplica TODAS as migrações a cada execução)
       - run: pnpm --filter @serena/api exec vitest run --project integration
-      # 6. Build de produção
+      # 6. Testes de UI (Playwright): landing + web-patient + web-admin contra a API real
+      - run: pnpm --filter @serena/e2e exec playwright install --with-deps chromium
+      - run: pnpm build:web
+      - run: pnpm test:ui
+        env:
+          E2E_DATABASE_URL: postgres://serena:serena@localhost:5432/serena_test
+      # 7. Build de produção
       - run: pnpm build
 
   security:

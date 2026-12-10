@@ -8,16 +8,24 @@
     "node": ">=22.9.0"
   },
   "scripts": {
-    "lint": "pnpm -r lint",
+    "lint": "pnpm --filter @serena/api lint && eslint .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:unit": "pnpm -r test:unit",
+    "test:ui": "pnpm -r test:ui",
     "arch": "pnpm -r arch",
     "build": "pnpm -r build",
+    "build:web": "pnpm --filter @serena/web-patient build && pnpm --filter @serena/web-admin build",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "prettier": "^3.10.2"
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.1.0",
+    "eslint-plugin-react-refresh": "^0.4.23",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.51.0"
   }
 }

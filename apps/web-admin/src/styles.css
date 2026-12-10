@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@serena/ui/theme.css';
+
+/* Tailwind v4: varre também os pacotes do workspace (fonte única de componentes). */
+@source "../../../packages/ui/src";

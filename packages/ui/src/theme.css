@@ -1,0 +1,66 @@
+/*
+ * Design tokens ConexãoBem — extraídos da imagem de referência
+ * ("Interface ConexãoBem para Saúde Mental", upload do usuário, 2026-12-10).
+ * Wellness/calm: verdes profundos, creme, cantos orgânicos (pill), sombras suaves.
+ */
+@import 'tailwindcss';
+
+@theme {
+  /* Primária — verde escuro (botões, sidebar, seleção de dia) */
+  --color-primary: #1e5c45;
+  --color-primary-hover: #2a6b52;
+  --color-primary-soft: #3d8b6e;
+
+  /* Sucesso / ativo / checks */
+  --color-success: #2e9e6b;
+
+  /* Fundos */
+  --color-surface: #f7f5ef; /* fundo geral das telas */
+  --color-card: #ffffff; /* cards */
+  --color-cream: #f0e6c8; /* card destaque (saldo, resumo) */
+  --color-sage: #c9d5c0; /* fundo externo (mockups) */
+
+  /* Blocos da agenda */
+  --color-block-green: #c8e6c9;
+  --color-block-blue: #bbdefb;
+
+  /* Textos */
+  --color-ink: #1c2b24;
+  --color-ink-muted: #6b7a72;
+
+  /* Acentos */
+  --color-gold: #e8a13d;
+  --color-leaf: #8bc34a;
+  --color-alert: #e8836b;
+  --color-purple: #7c6fe8;
+  --color-teal: #3aa6a0;
+
+  /* Geometria orgânica */
+  --radius-card: 1.25rem;
+  --radius-pill: 999px;
+
+  /* Tipografia: marca serifada + UI sans humanista (fallbacks de sistema) */
+  --font-brand: 'Fraunces', 'Playfair Display', Georgia, 'Noto Serif SC', serif;
+  --font-sans: 'Nunito Sans', Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  --shadow-soft: 0 4px 12px rgb(28 43 36 / 0.08);
+  --shadow-lift: 0 8px 24px rgb(28 43 36 / 0.12);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  /* Foco visível (WCAG 2.1 AA) — anel verde escuro sobre qualquer fundo. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
