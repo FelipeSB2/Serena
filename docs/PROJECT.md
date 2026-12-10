@@ -162,6 +162,11 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - [x] **Sessão de captura de tela** (`scripts/capture-ui.mjs`, fora do repo): 15 telas reais no `download/ui/` — portal do paciente (mobile 390x844@2x: entrar, home, agendar com dia+horário selecionados, histórico, pacotes, perfil) e painel da psicóloga (desktop 1440x900: entrar, agenda, pacientes, detalhe real, pacotes, pagamentos, relatórios, notificações, configurações). Credenciais de demonstração verificadas no banco (sobreviveram ao WAL replay do P-15).
 - [x] **QA visual triplo**: checagem programática anti-blank (PIL) + geometria de DOM ao vivo (barra inferior fixa nunca cobre o último card — 55px de folga; padrão P-14) + inspeção VLM. Falsos positivos do VLM em estáticas refutados pelo fonte: botão "Confirmar agendamento" é `disabled` sem seleção (linha 143 de schedule.tsx) e horários renderizam após escolher o dia (linha 106). O corte de card no modo fullPage é artefato de captura (elemento fixed pintado no fim do documento) — capturas mobile agora usam viewport real do topo.
 
+### Concluídas na sessão 8 (2026-12-10 — sessão caía no preview embutido)
+
+- [x] **Bug do login instantâneo** (relato do usuário: "loga e volta para a tela de login instantaneamente"): o painel de preview renderiza a aplicação num iframe (contexto third-party); o navegador não anexa cookies `SameSite=Lax` nesse contexto, o `/me` do `loadSession` dava 401, o `refresh` também, e a guarda redirecionava ao login. Correção (commit `27bbdbd`): `serena_access`/`serena_refresh` agora `HttpOnly` + `SameSite=None; Secure` **sempre**; a config `COOKIE_SECURE` foi removida (12 arquivos, edição mecânica) — ADR-0005 §2 reescrita com a análise de CSRF (API exclusivamente JSON; form cross-site não envia `content-type: application/json`).
+- [x] **Regressão E2E** `apps/e2e/tests/embed.spec.ts`: página em `localhost:3210` com iframe da app em `127.0.0.1:3100` (cross-site de propósito) — login dentro do frame + recarga completa do documento; 14/14 em test:ui. Pipeline 100% verde (205 int + 14 UI). Ao vivo no :3000: `Set-Cookie: … HttpOnly; Secure; SameSite=None` confirmado por curl.
+
 ### Pendentes (ordenadas por prioridade/dependência)
 
 - [ ] **Push inicial para o GitHub privado** — via interface no preview (usuário cola URL + PAT; a chave não passa pelo chat). Repo vazio com **nome `serena`** + PAT fine-grained (Contents: write) — ver runbook.
@@ -194,6 +199,11 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - Usuário: "Até agora não vi 1 interface gráfica do projeto, apenas a landingpage. Como vou saber se você está fazendo corretamente?" As SPAs /app e /admin existiam (F1.7, 13 testes de UI), mas o usuário não tinha como vê-las — respondido com evidência: 15 capturas reais em `download/ui/`, instruções de acesso ao preview (paths + credenciais demo `psicologa@serena.local` / `maria@conexao.bem`), e a separação honesta do que é real (login, 2FA, pacientes, catálogo) versus fixtures declaradas (saldo/agenda até a Fase 2-3).
 - Processo de QA das capturas: anti-blank programático; geometria DOM (nav fixa vs. último card — 55px de folga); VLM como conselho, fonte como árbitro (3 falsos positivos do VLM refutados: fullPage pintando fixed no fim, botão habilitado sem seleção — é disabled, linha 143; horários ausentes — aparecem após selecionar o dia, linha 106).
 - `scripts/capture-ui.mjs` e `scripts/check-bottom-nav.mjs` ficam fora do repo (ferramentas de sandbox, como demo-seed.mjs).
+
+### 2026-12-10 — Sessão 8 (fix do cookie no preview embutido)
+
+- Relato: "tentei logar, assim que loga volta para tela de login instantaneamente". Diagnóstico: cookies `SameSite=Lax` não são anexados em contexto third-party (iframe do preview) — `loadSession` (auth.tsx) faz `/me` → 401 → `refresh` → 401 → `user=null` → `RequireAuth` redireciona. Os 13 testes de UI não pegaram porque navegam direto à origem (first-party). Corrigido na política de cookies (None; Secure sempre, COOKIE_SECURE removida); ADR-0005 §2 atualizada; regressão coberta por embed.spec.ts (iframe cross-site + recarga completa). Pipeline verde, commit `27bbdbd`, verificação ao vivo por curl.
+- Ressalva honesta registrada: navegadores que bloqueiam cookies third-party integralmente (Safari/ITP) podem ainda exigir abrir o preview em aba própria — com None; Secure o Chrome padrão funciona embutido.
 
 ## 5. Registro de alterações (changelog de sessões)
 
