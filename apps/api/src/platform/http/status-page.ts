@@ -75,6 +75,8 @@ export function renderStatusPage(toolsEnabled: boolean): string {
       <tr><th>POST /v1/auth/password/forgot</th><td>Dispara e-mail de redefinição (driver console/memory).</td></tr>
       <tr><th>POST /v1/auth/password/reset</th><td>Redefine a senha com o token do e-mail.</td></tr>
       <tr><th>POST /v1/auth/password/change</th><td>Troca de senha autenticada.</td></tr>
+      <tr><th>POST /v1/auth/email/verify</th><td>Confirma o e-mail com o token enviado no cadastro (F1.2).</td></tr>
+      <tr><th>POST /v1/auth/email/verify/resend</th><td>Reenvia o e-mail de verificação (neutro, com cooldown).</td></tr>
     </table>
   </section>
 ${

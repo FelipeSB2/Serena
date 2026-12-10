@@ -87,4 +87,18 @@ export interface IdentityRepository {
   ): Promise<
     { ok: true; userId: string } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'USED' }
   >;
+
+  // verificação de e-mail (F1.2)
+  insertEmailVerificationToken(userId: string, t: NewResetToken): Promise<void>;
+  findOpenEmailVerificationTokenForUser(
+    userId: string,
+  ): Promise<{ id: string; createdAt: Date } | null>;
+  /** Consome o token de verificação (uso único) e devolve o dono. */
+  consumeEmailVerificationToken(
+    tokenHash: string,
+    now: Date,
+  ): Promise<
+    { ok: true; userId: string } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'USED' }
+  >;
+  markEmailVerified(userId: string, now: Date): Promise<void>;
 }

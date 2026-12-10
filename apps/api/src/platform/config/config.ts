@@ -26,6 +26,13 @@ const schema = z.object({
     .max(24 * 60)
     .default(60),
   RESET_RESEND_COOLDOWN_SEC: z.coerce.number().int().min(30).max(3600).default(120),
+  EMAIL_VERIFICATION_TTL_MIN: z.coerce
+    .number()
+    .int()
+    .min(5)
+    .max(7 * 24 * 60)
+    .default(1440),
+  EMAIL_VERIFICATION_RESEND_COOLDOWN_SEC: z.coerce.number().int().min(30).max(3600).default(120),
   COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')
@@ -53,6 +60,8 @@ export interface AppConfig {
   refreshTtlDays: number;
   resetTokenTtlMin: number;
   resetResendCooldownSec: number;
+  emailVerificationTtlMin: number;
+  emailVerificationResendCooldownSec: number;
   cookieSecure: boolean;
   appBaseUrl: string;
   sandboxToolsEnabled: boolean;
@@ -79,6 +88,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     refreshTtlDays: c.REFRESH_TTL_DAYS,
     resetTokenTtlMin: c.RESET_TOKEN_TTL_MIN,
     resetResendCooldownSec: c.RESET_RESEND_COOLDOWN_SEC,
+    emailVerificationTtlMin: c.EMAIL_VERIFICATION_TTL_MIN,
+    emailVerificationResendCooldownSec: c.EMAIL_VERIFICATION_RESEND_COOLDOWN_SEC,
     cookieSecure: c.COOKIE_SECURE,
     appBaseUrl: c.APP_BASE_URL,
     sandboxToolsEnabled: c.SANDBOX_TOOLS_ENABLED,

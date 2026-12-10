@@ -8,7 +8,9 @@ import type {
 import { ConflictError, ValidationError } from '../../shared-kernel/public-api';
 import { assertAcceptablePassword } from '../domain/password-policy';
 import { normalizeEmail } from '../domain/user';
+import { generateOpaqueToken } from '../domain/tokens';
 import type { IdentityRepository, PasswordHasher } from './ports';
+import { EMAIL_VERIFICATION_REQUESTED } from './send-email-verification';
 
 export const USER_REGISTERED = 'UserRegistered.v1';
 
@@ -22,6 +24,8 @@ export class Register {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** TTL do token de verificação de e-mail (F1.2) — envio é atômico com o cadastro. */
+    private readonly emailVerificationTtlMs: number,
   ) {}
 
   async execute(input: {
@@ -55,7 +59,22 @@ export class Register {
       if (!inserted) {
         throw new ConflictError('EMAIL_ALREADY_REGISTERED', 'Já existe uma conta com este e-mail.');
       }
-      await this.publisher.publish([this.events.create(USER_REGISTERED, { userId })]);
+
+      // F1.2: token de verificação + evento na MESMA transação (conta criada ⇒ e-mail garantido).
+      const token = generateOpaqueToken();
+      await this.repo.insertEmailVerificationToken(userId, {
+        id: this.ids.next(),
+        tokenHash: token.hash,
+        expiresAt: new Date(now.getTime() + this.emailVerificationTtlMs),
+      });
+      await this.publisher.publish([
+        this.events.create(USER_REGISTERED, { userId }),
+        this.events.create(
+          EMAIL_VERIFICATION_REQUESTED,
+          { userId, verificationToken: token.value },
+          { tenantId: null },
+        ),
+      ]);
       return { userId };
     });
   }

@@ -5,6 +5,10 @@ export {
   OnPasswordResetRequested,
   PASSWORD_RESET_REQUESTED_EVENT,
 } from './application/on-password-reset-requested';
+export {
+  OnEmailVerificationRequested,
+  EMAIL_VERIFICATION_REQUESTED_EVENT,
+} from './application/on-email-verification-requested';
 export { SendDueNotifications } from './application/send-due-notifications';
 export type { SendDueOptions } from './application/send-due-notifications';
 export { PgNotificationRepository } from './infrastructure/pg-notification-repository';

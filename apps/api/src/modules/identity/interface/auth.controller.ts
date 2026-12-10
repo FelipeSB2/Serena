@@ -8,7 +8,9 @@ import { Login } from '../application/login';
 import { Register } from '../application/register';
 import { RequestPasswordReset } from '../application/request-password-reset';
 import { ResetPassword } from '../application/reset-password';
+import { SendEmailVerification } from '../application/send-email-verification';
 import { SessionService } from '../application/session';
+import { VerifyEmail } from '../application/verify-email';
 import type { IdentityRepository } from '../application/ports';
 import { AuthGuard } from './auth.guard';
 import { IDENTITY_TOKENS } from './tokens';
@@ -35,6 +37,8 @@ const changeBody = z.object({
   currentPassword: z.string().min(1).max(200),
   newPassword: z.string().min(1).max(200),
 });
+const verifyEmailBody = z.object({ token: z.string().min(20).max(200) });
+const resendVerificationBody = z.object({ email: z.email() });
 
 function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
@@ -55,6 +59,9 @@ export class AuthController {
     @Inject(IDENTITY_TOKENS.REQUEST_RESET) private readonly requestReset: RequestPasswordReset,
     @Inject(IDENTITY_TOKENS.RESET) private readonly resetPassword: ResetPassword,
     @Inject(IDENTITY_TOKENS.CHANGE_PASSWORD) private readonly changePassword: ChangePassword,
+    @Inject(IDENTITY_TOKENS.VERIFY_EMAIL) private readonly verifyEmail: VerifyEmail,
+    @Inject(IDENTITY_TOKENS.SEND_EMAIL_VERIFICATION)
+    private readonly sendEmailVerification: SendEmailVerification,
     @Inject(IDENTITY_TOKENS.REPOSITORY) private readonly repo: IdentityRepository,
     @Inject(IDENTITY_TOKENS.COOKIE_SECURE) private readonly cookieSecure: boolean,
   ) {}
@@ -136,17 +143,46 @@ export class AuthController {
     });
   }
 
+  /** F1.2: consome o token do e-mail e marca a conta como verificada. */
+  @Post('email/verify')
+  @HttpCode(204)
+  confirmEmail(@Body() raw: unknown): Promise<void> {
+    return this.verifyEmail.execute(parseOrThrow(verifyEmailBody, raw));
+  }
+
+  /** Resposta SEMPRE neutra — não revela existência nem estado de verificação (F1.2 §3). */
+  @Post('email/verify/resend')
+  @HttpCode(202)
+  resendEmailVerification(@Body() raw: unknown): Promise<{ status: 'ok' }> {
+    return this.sendEmailVerification
+      .execute(parseOrThrow(resendVerificationBody, raw))
+      .then(() => ({ status: 'ok' }));
+  }
+
   @Get('me')
   @UseGuards(AuthGuard)
-  async me(
-    @Req() req: Request & { actor?: Actor },
-  ): Promise<{ actor: Actor; user: { id: string; name: string; email: string; role: string } }> {
+  async me(@Req() req: Request & { actor?: Actor }): Promise<{
+    actor: Actor;
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      emailVerifiedAt: string | null;
+    };
+  }> {
     const actor = req.actor!;
     const user = await this.repo.findById(actor.userId);
     if (!user) throw new UnauthenticatedError('SESSION_EXPIRED', 'Sessão expirada.');
     return {
       actor,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+      },
     };
   }
 }

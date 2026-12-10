@@ -37,6 +37,14 @@ const TEMPLATES: Record<string, Template> = {
       'Se você não solicitou isso, ignore este e-mail — sua senha permanece a mesma.\n' +
       'Por segurança, esta mensagem não contém nenhum dado clínico.',
   }),
+  'identity.email-verification': (p) => ({
+    subject: 'Serena — confirme seu e-mail',
+    text:
+      'Bem-vindo(a) ao Serena! Confirme seu endereço de e-mail para ativar todos os recursos da sua conta.\n\n' +
+      `Abra o link abaixo (válido por 24 horas):\n${String(p.link)}\n\n` +
+      'Se você não criou esta conta, ignore este e-mail.\n' +
+      'Por segurança, esta mensagem não contém nenhum dado clínico.',
+  }),
 };
 
 export function renderTemplate(

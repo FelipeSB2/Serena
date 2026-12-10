@@ -44,6 +44,8 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   refreshTtlDays: 30,
   resetTokenTtlMin: 60,
   resetResendCooldownSec: 120,
+  emailVerificationTtlMin: 1440,
+  emailVerificationResendCooldownSec: 120,
   cookieSecure: false,
   appBaseUrl: 'http://front-teste.local',
   sandboxToolsEnabled: false,

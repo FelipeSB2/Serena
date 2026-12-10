@@ -36,6 +36,8 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   refreshTtlDays: 30,
   resetTokenTtlMin: 60,
   resetResendCooldownSec: 120,
+  emailVerificationTtlMin: 1440,
+  emailVerificationResendCooldownSec: 120,
   cookieSecure: false,
   appBaseUrl: 'http://front-teste.local',
   sandboxToolsEnabled: false,
@@ -94,23 +96,28 @@ describe('COMPOSITION ROOT — HTTP → identity → DB → outbox → job → e
     expect(channel.sent).toHaveLength(0); // nada sai na transação do endpoint
     await s.dispatcher.dispatchBatch(); // outbox → handler enfileira a notificação
     await s.sendDue.execute(); // job de envio → e-mail
-    expect(channel.sent).toHaveLength(1);
-    expect(channel.sent[0]).toMatchObject({
-      to: 'paciente@exemplo.com',
-      subject: 'Serena — redefinição de senha',
-    });
-    expect(channel.sent[0]!.text).toContain('http://front-teste.local/redefinir-senha?token=');
+    // F1.2: cadastro dispara verificação + forgot dispara redefinição (2 e-mails).
+    expect(channel.sent).toHaveLength(2);
+    expect(channel.sent).toContainEqual(
+      expect.objectContaining({
+        to: 'paciente@exemplo.com',
+        subject: 'Serena — confirme seu e-mail',
+      }),
+    );
+    const reset = channel.sent.find((m) => m.subject.includes('redefinição'))!;
+    expect(reset.to).toBe('paciente@exemplo.com');
+    expect(reset.text).toContain('http://front-teste.local/redefinir-senha?token=');
 
     await s.dispatcher.dispatchBatch(); // reprocessar nunca duplica
     await s.sendDue.execute();
-    expect(channel.sent).toHaveLength(1);
+    expect(channel.sent).toHaveLength(2);
   });
 
   it('com os jobs ligados, o e-mail sai sozinho (scheduler real)', async () => {
     const channel = new InMemoryEmailChannel();
     const s = await start(channel, baseConfig({ jobsEnabled: true }));
     await criarContaEDispararReset(s);
-    await expect.poll(() => channel.sent.length, { timeout: 5_000, interval: 25 }).toBe(1);
+    await expect.poll(() => channel.sent.length, { timeout: 5_000, interval: 25 }).toBe(2);
   });
 
   it('falha do provedor de e-mail NÃO afeta a operação principal e é reenviada depois', async () => {
@@ -124,7 +131,7 @@ describe('COMPOSITION ROOT — HTTP → identity → DB → outbox → job → e
     await criarContaEDispararReset(s);
 
     await s.dispatcher.dispatchBatch();
-    expect((await s.sendDue.execute()).failed).toBe(1);
+    expect((await s.sendDue.execute()).failed).toBe(2);
 
     const users = await kit.pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM identity.users`,
@@ -135,7 +142,7 @@ describe('COMPOSITION ROOT — HTTP → identity → DB → outbox → job → e
     await kit.pool.query(
       `UPDATE notifications.notifications SET next_attempt_at = now() - interval '1 second'`,
     );
-    expect((await s.sendDue.execute()).sent).toBe(1);
+    expect((await s.sendDue.execute()).sent).toBe(2);
   });
 
   it('erros saem como problem+json com código estável e request-id', async () => {

@@ -14,7 +14,9 @@ import { Login } from './application/login';
 import { Register } from './application/register';
 import { RequestPasswordReset } from './application/request-password-reset';
 import { ResetPassword } from './application/reset-password';
+import { SendEmailVerification } from './application/send-email-verification';
 import { SessionService } from './application/session';
+import { VerifyEmail } from './application/verify-email';
 import type { IdentityRepository, PasswordHasher } from './application/ports';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 import { PgIdentityRepository } from './infrastructure/pg-identity-repository';
@@ -26,6 +28,8 @@ export interface IdentityModuleOptions {
   refreshTtlMs: number;
   resetTokenTtlMs: number;
   resetResendCooldownMs: number;
+  emailVerificationTtlMs: number;
+  emailVerificationResendCooldownMs: number;
   cookieSecure: boolean;
   /** Permite trocar o hasher em testes (default: Argon2PasswordHasher). */
   passwordHasherProvider?: Provider;
@@ -73,7 +77,17 @@ export class IdentityModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
-          ) => new Register(repo, hasher, ids, clock, txm, publisher, events),
+          ) =>
+            new Register(
+              repo,
+              hasher,
+              ids,
+              clock,
+              txm,
+              publisher,
+              events,
+              options.emailVerificationTtlMs,
+            ),
         },
         {
           provide: IDENTITY_TOKENS.SESSIONS,
@@ -159,6 +173,41 @@ export class IdentityModule {
             clock: Clock,
             txm: TransactionManager,
           ) => new ChangePassword(repo, hasher, clock, txm),
+        },
+        {
+          provide: IDENTITY_TOKENS.VERIFY_EMAIL,
+          inject: [IDENTITY_TOKENS.REPOSITORY, TOKENS.CLOCK, TOKENS.TRANSACTION_MANAGER],
+          useFactory: (repo: IdentityRepository, clock: Clock, txm: TransactionManager) =>
+            new VerifyEmail(repo, clock, txm),
+        },
+        {
+          provide: IDENTITY_TOKENS.SEND_EMAIL_VERIFICATION,
+          inject: [
+            IDENTITY_TOKENS.REPOSITORY,
+            TOKENS.ID_GENERATOR,
+            TOKENS.CLOCK,
+            TOKENS.TRANSACTION_MANAGER,
+            TOKENS.EVENT_PUBLISHER,
+            TOKENS.EVENT_FACTORY,
+          ],
+          useFactory: (
+            repo: IdentityRepository,
+            ids: IdGenerator,
+            clock: Clock,
+            txm: TransactionManager,
+            publisher: EventPublisher,
+            events: EventFactory,
+          ) =>
+            new SendEmailVerification({
+              repo,
+              ids,
+              clock,
+              txm,
+              publisher,
+              events,
+              verificationTokenTtlMs: options.emailVerificationTtlMs,
+              resendCooldownMs: options.emailVerificationResendCooldownMs,
+            }),
         },
         { provide: IDENTITY_TOKENS.COOKIE_SECURE, useValue: options.cookieSecure },
       ],

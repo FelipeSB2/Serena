@@ -14,6 +14,7 @@ export {
 export { lockDurationFor, LOCKOUT_STEPS } from './domain/lockout-policy';
 export { USER_REGISTERED } from './application/register';
 export { PASSWORD_RESET_REQUESTED } from './application/request-password-reset';
+export { EMAIL_VERIFICATION_REQUESTED } from './application/send-email-verification';
 export type { IdentityRepository, PasswordHasher, IssuedSession } from './application/ports';
 export { SessionService } from './application/session';
 export { AuthGuard, RequireRole } from './interface/auth.guard';

@@ -28,6 +28,8 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   refreshTtlDays: 30,
   resetTokenTtlMin: 60,
   resetResendCooldownSec: 120,
+  emailVerificationTtlMin: 1440,
+  emailVerificationResendCooldownSec: 120,
   cookieSecure: false,
   appBaseUrl: 'http://front-teste.local',
   sandboxToolsEnabled: false,
@@ -217,7 +219,8 @@ describe('IDENTITY — recuperação de senha (primeiro fluxo real de e-mail)', 
     expect(res.status).toBe(202);
     await s.dispatcher.dispatchBatch(); // outbox → handler enfileira a notificação
     await s.sendDue.execute(); // job de envio → e-mail (canal de memória)
-    const email_ = s.channel.sent.at(-1);
+    // Desde a F1.2 o cadastro também dispara e-mail de verificação: filtra pelo de redefinição.
+    const email_ = s.channel.sent.filter((m) => m.subject.includes('redefinição')).at(-1);
     const token = email_ ? /token=([^&\s]+)/.exec(email_.text)?.[1] : undefined;
     return { token };
   }
@@ -232,7 +235,7 @@ describe('IDENTITY — recuperação de senha (primeiro fluxo real de e-mail)', 
 
     const { token } = await forgotEDisparaEmail(s, 'reset@exemplo.com');
     expect(token).toBeTruthy();
-    const email = s.channel.sent.at(-1)!;
+    const email = s.channel.sent.filter((m) => m.subject.includes('redefinição')).at(-1)!;
     expect(email.to).toBe('reset@exemplo.com');
     expect(email.subject).toContain('redefinição');
     expect(email.text).not.toContain('reset@exemplo.com'); // neutro: sem dados além do link
@@ -306,7 +309,8 @@ describe('IDENTITY — recuperação de senha (primeiro fluxo real de e-mail)', 
     expect(res.status).toBe(202); // neutro igual
     await s.dispatcher.dispatchBatch();
     await s.sendDue.execute();
-    expect(s.channel.sent).toHaveLength(1); // sem novo e-mail
+    const resets = s.channel.sent.filter((m) => m.subject.includes('redefinição'));
+    expect(resets).toHaveLength(1); // sem novo e-mail de redefinição (o de verificação é outro fluxo)
 
     const { rows } = await kit.pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM identity.password_reset_tokens`,

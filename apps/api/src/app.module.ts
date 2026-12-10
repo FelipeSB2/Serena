@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import type { DynamicModule, Provider } from '@nestjs/common';
 import { IDENTITY_TOKENS } from './modules/identity/public-api';
 import type { IdentityRepository } from './modules/identity/public-api';
+import { EMAIL_VERIFICATION_REQUESTED } from './modules/identity/public-api';
 import { IdentityModule } from './modules/identity/identity.module';
 import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
   NOTIFICATION_TOKENS,
+  OnEmailVerificationRequested,
   OnPasswordResetRequested,
   PASSWORD_RESET_REQUESTED_EVENT,
 } from './modules/notifications/public-api';
@@ -19,6 +21,8 @@ import { PlatformModule } from './platform/platform.module';
 
 /** Registro do consumidor de PasswordResetRequested.v1 (rodará dentro do dispatcher). */
 const PASSWORD_RESET_HANDLER = Symbol('PasswordResetHandlerRegistration');
+/** Registro do consumidor de EmailVerificationRequested.v1 (F1.2). */
+const EMAIL_VERIFICATION_HANDLER = Symbol('EmailVerificationHandlerRegistration');
 
 /** Composition root: o único lugar que conhece todos os módulos e escolhe os adapters. */
 @Module({})
@@ -60,6 +64,32 @@ export class AppModule {
           return true;
         },
       },
+      {
+        provide: EMAIL_VERIFICATION_HANDLER,
+        inject: [
+          TOKENS.EVENT_HANDLER_REGISTRY,
+          NOTIFICATION_TOKENS.ENQUEUE,
+          NOTIFICATION_TOKENS.RECIPIENT_DIRECTORY,
+        ],
+        useFactory: (
+          registry: EventHandlerRegistry,
+          enqueue: EnqueueNotification,
+          recipients: { getContactEmail(userId: string): Promise<string | null> },
+        ) => {
+          const handler = new OnEmailVerificationRequested(
+            enqueue,
+            recipients,
+            (token: string) =>
+              `${config.appBaseUrl}/verificar-email?token=${encodeURIComponent(token)}`,
+          );
+          registry.register(
+            EMAIL_VERIFICATION_REQUESTED,
+            OnEmailVerificationRequested.HANDLER_NAME,
+            (e) => handler.handle(e),
+          );
+          return true;
+        },
+      },
     ];
 
     return {
@@ -82,6 +112,8 @@ export class AppModule {
           refreshTtlMs: config.refreshTtlDays * 24 * 60 * 60_000,
           resetTokenTtlMs: config.resetTokenTtlMin * 60_000,
           resetResendCooldownMs: config.resetResendCooldownSec * 1000,
+          emailVerificationTtlMs: config.emailVerificationTtlMin * 60_000,
+          emailVerificationResendCooldownMs: config.emailVerificationResendCooldownSec * 1000,
           cookieSecure: config.cookieSecure,
         }),
       ],

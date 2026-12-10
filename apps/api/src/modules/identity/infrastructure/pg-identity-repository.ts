@@ -296,4 +296,65 @@ export class PgIdentityRepository implements IdentityRepository {
     if (row.expires_at <= now) return { ok: false, reason: 'EXPIRED' };
     return { ok: true, userId: row.user_id };
   }
+
+  // ---- verificação de e-mail (F1.2) — mesmas técnicas da recuperação de senha ----
+
+  async insertEmailVerificationToken(
+    userId: string,
+    t: { id: string; tokenHash: string; expiresAt: Date },
+  ) {
+    await this.db.query(
+      `INSERT INTO identity.email_verification_tokens (id, user_id, token_hash, expires_at, created_at)
+       VALUES ($1,$2,$3,$4,now())`,
+      [t.id, userId, t.tokenHash, t.expiresAt],
+    );
+  }
+
+  async findOpenEmailVerificationTokenForUser(userId: string) {
+    const { rows } = await this.db.query<{ id: string; created_at: Date }>(
+      `SELECT id, created_at FROM identity.email_verification_tokens
+        WHERE user_id=$1 AND used_at IS NULL AND expires_at > now()
+        ORDER BY created_at DESC LIMIT 1`,
+      [userId],
+    );
+    return rows[0] ? { id: rows[0].id, createdAt: rows[0].created_at } : null;
+  }
+
+  async consumeEmailVerificationToken(
+    tokenHash: string,
+    now: Date,
+  ): Promise<
+    { ok: true; userId: string } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'USED' }
+  > {
+    const claimed = await this.db.query<{
+      user_id: string;
+      expires_at: Date;
+      used_at: Date | null;
+    }>(
+      `UPDATE identity.email_verification_tokens SET used_at=$2
+        WHERE token_hash=$1 AND used_at IS NULL
+        RETURNING user_id, expires_at, used_at`,
+      [tokenHash, now],
+    );
+    const row = claimed.rows[0];
+    if (!row) {
+      const existing = await this.db.query<{ expires_at: Date }>(
+        `SELECT expires_at FROM identity.email_verification_tokens WHERE token_hash=$1`,
+        [tokenHash],
+      );
+      if (existing.rows[0]) {
+        return { ok: false, reason: existing.rows[0].expires_at <= now ? 'EXPIRED' : 'USED' };
+      }
+      return { ok: false, reason: 'NOT_FOUND' };
+    }
+    if (row.expires_at <= now) return { ok: false, reason: 'EXPIRED' };
+    return { ok: true, userId: row.user_id };
+  }
+
+  async markEmailVerified(userId: string, now: Date) {
+    await this.db.query(
+      `UPDATE identity.users SET email_verified_at = $2, updated_at = now() WHERE id = $1`,
+      [userId, now],
+    );
+  }
 }
