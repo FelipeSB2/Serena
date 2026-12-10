@@ -33,10 +33,6 @@ const schema = z.object({
     .max(7 * 24 * 60)
     .default(1440),
   EMAIL_VERIFICATION_RESEND_COOLDOWN_SEC: z.coerce.number().int().min(30).max(3600).default(120),
-  COOKIE_SECURE: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((v) => v === 'true'),
   APP_BASE_URL: z.url().default('http://localhost:5173'),
   // identity 2FA (F1.3): chave AES-256 (base64/base64url de 32 bytes) que cifra o secret
   // TOTP em repouso — NUNCA commitada; gere com `openssl rand -base64 32`.
@@ -72,7 +68,6 @@ export interface AppConfig {
   resetResendCooldownSec: number;
   emailVerificationTtlMin: number;
   emailVerificationResendCooldownSec: number;
-  cookieSecure: boolean;
   appBaseUrl: string;
   totpEncKey: string;
   totpChallengeTtlMin: number;
@@ -105,7 +100,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     resetResendCooldownSec: c.RESET_RESEND_COOLDOWN_SEC,
     emailVerificationTtlMin: c.EMAIL_VERIFICATION_TTL_MIN,
     emailVerificationResendCooldownSec: c.EMAIL_VERIFICATION_RESEND_COOLDOWN_SEC,
-    cookieSecure: c.COOKIE_SECURE,
     appBaseUrl: c.APP_BASE_URL,
     totpEncKey: c.TOTP_ENC_KEY,
     totpChallengeTtlMin: c.TOTP_CHALLENGE_TTL_MIN,

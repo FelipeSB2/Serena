@@ -16,7 +16,6 @@ export const IDENTITY_TOKENS = {
   FORCED_CHANGE: Symbol('CompleteForcedPasswordChange'),
   REPOSITORY: Symbol('IdentityRepository'),
   SECRET_BOX: Symbol('TotpSecretBox'),
-  COOKIE_SECURE: Symbol('CookieSecure'),
   /** Porta estrutural p/ professionals (F1.4 D-F1.4-5) — ligada no composition root. */
   TENANT_DIRECTORY: Symbol('TenantDirectory'),
 } as const;

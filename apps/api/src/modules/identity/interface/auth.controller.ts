@@ -93,7 +93,6 @@ export class AuthController {
     @Inject(IDENTITY_TOKENS.FORCED_CHANGE)
     private readonly completeForcedChange: CompleteForcedPasswordChange,
     @Inject(IDENTITY_TOKENS.REPOSITORY) private readonly repo: IdentityRepository,
-    @Inject(IDENTITY_TOKENS.COOKIE_SECURE) private readonly cookieSecure: boolean,
   ) {}
 
   @Post('register')
@@ -126,7 +125,7 @@ export class AuthController {
       // F1.4: senha inicial de seed/convite — nenhuma sessão antes da troca.
       return { passwordChangeRequired: true as const, changeToken: result.changeToken };
     }
-    setSessionCookies(res, result.session, { secure: this.cookieSecure });
+    setSessionCookies(res, result.session);
     return {
       user: {
         id: result.userId,
@@ -147,7 +146,7 @@ export class AuthController {
     if (!token) throw new UnauthenticatedError('SESSION_EXPIRED', 'Sessão expirada.');
     const rotated = await this.sessions.rotate(token);
     if (!rotated) throw new UnauthenticatedError('SESSION_EXPIRED', 'Sessão expirada.');
-    setSessionCookies(res, rotated.session, { secure: this.cookieSecure });
+    setSessionCookies(res, rotated.session);
     return { user: { id: rotated.userId, role: rotated.role } };
   }
 
@@ -185,7 +184,7 @@ export class AuthController {
       { changeToken: body.changeToken, newPassword: body.newPassword },
       { userAgent: req.headers['user-agent'], ip: req.ip },
     );
-    setSessionCookies(res, result.session, { secure: this.cookieSecure });
+    setSessionCookies(res, result.session);
     const email = await this.repo.getContactEmail(result.userId);
     return {
       user: { id: result.userId, name: result.name, email: email ?? '', role: result.role },
@@ -253,7 +252,7 @@ export class AuthController {
       userAgent: req.headers['user-agent'],
       ip: req.ip,
     });
-    setSessionCookies(res, result.session, { secure: this.cookieSecure });
+    setSessionCookies(res, result.session);
     const email = await this.repo.getContactEmail(result.userId);
     return {
       user: { id: result.userId, name: result.name, email: email ?? '', role: result.role },

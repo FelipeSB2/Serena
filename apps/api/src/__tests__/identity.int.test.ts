@@ -30,7 +30,6 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   resetResendCooldownSec: 120,
   emailVerificationTtlMin: 1440,
   emailVerificationResendCooldownSec: 120,
-  cookieSecure: false,
   totpEncKey: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
   totpChallengeTtlMin: 5,
   totpIssuer: 'Serena',
@@ -130,8 +129,10 @@ describe('IDENTITY — registro, login e sessões', () => {
       .getSetCookie()
       .filter((c) => c.startsWith('serena_access='));
     expect(accessCookie).toContain('HttpOnly');
-    expect(accessCookie).toContain('SameSite=Lax');
-    expect(accessCookie).not.toContain('Secure'); // COOKIE_SECURE=false no teste
+    // ADR-0005 §2 (revisão sessão 8): None+Secure sempre — cookies Lax não são
+    // anexados em contexto third-party (preview embutido), derrubando a sessão.
+    expect(accessCookie).toContain('SameSite=None');
+    expect(accessCookie).toContain('Secure');
 
     const me = await s.get('/v1/auth/me', jar);
     expect(me.status).toBe(200);

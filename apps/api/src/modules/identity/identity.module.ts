@@ -42,7 +42,6 @@ export interface IdentityModuleOptions {
   resetResendCooldownMs: number;
   emailVerificationTtlMs: number;
   emailVerificationResendCooldownMs: number;
-  cookieSecure: boolean;
   /** Chave AES-256 (base64/base64url de 32 bytes) — cifra o secret TOTP em repouso (F1.3). */
   totpEncKey: string;
   /** TTL do challenge intermediário do login em duas etapas (F1.3). */
@@ -283,7 +282,6 @@ export class IdentityModule {
               resendCooldownMs: options.emailVerificationResendCooldownMs,
             }),
         },
-        { provide: IDENTITY_TOKENS.COOKIE_SECURE, useValue: options.cookieSecure },
         {
           provide: IDENTITY_TOKENS.SECRET_BOX,
           // Falha no arranque se a chave não decodificar 32 bytes (fail-fast, D-F1.3-2).

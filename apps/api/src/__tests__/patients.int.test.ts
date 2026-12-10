@@ -62,7 +62,6 @@ function baseConfig() {
     resetResendCooldownSec: 120,
     emailVerificationTtlMin: 1440,
     emailVerificationResendCooldownSec: 120,
-    cookieSecure: false,
     totpEncKey: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
     totpChallengeTtlMin: 5,
     totpIssuer: 'Serena',

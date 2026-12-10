@@ -32,7 +32,6 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   resetResendCooldownSec: 120,
   emailVerificationTtlMin: 1440,
   emailVerificationResendCooldownSec: 120,
-  cookieSecure: false,
   appBaseUrl: 'http://front-teste.local',
   totpEncKey: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
   totpChallengeTtlMin: 5,

@@ -171,7 +171,6 @@ export class AppModule {
           resetResendCooldownMs: config.resetResendCooldownSec * 1000,
           emailVerificationTtlMs: config.emailVerificationTtlMin * 60_000,
           emailVerificationResendCooldownMs: config.emailVerificationResendCooldownSec * 1000,
-          cookieSecure: config.cookieSecure,
           totpEncKey: config.totpEncKey,
           totpChallengeTtlMs: config.totpChallengeTtlMin * 60_000,
           totpIssuer: config.totpIssuer,
