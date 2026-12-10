@@ -357,4 +357,102 @@ export class PgIdentityRepository implements IdentityRepository {
       [userId, now],
     );
   }
+
+  // ---- 2FA TOTP (F1.3) ----
+
+  async savePendingTotpSecret(userId: string, secretEnc: Buffer, now: Date) {
+    await this.db.query(`UPDATE identity.users SET totp_secret_enc=$2, updated_at=$3 WHERE id=$1`, [
+      userId,
+      secretEnc,
+      now,
+    ]);
+  }
+
+  async getTotpAuth(userId: string) {
+    const { rows } = await this.db.query<{
+      totp_secret_enc: Buffer | null;
+      totp_enabled_at: Date | null;
+    }>(`SELECT totp_secret_enc, totp_enabled_at FROM identity.users WHERE id=$1`, [userId]);
+    const row = rows[0];
+    if (!row) return null;
+    return { secretEnc: row.totp_secret_enc, enabledAt: row.totp_enabled_at };
+  }
+
+  async activateTotp(userId: string, now: Date) {
+    await this.db.query(`UPDATE identity.users SET totp_enabled_at=$2, updated_at=$2 WHERE id=$1`, [
+      userId,
+      now,
+    ]);
+  }
+
+  async clearTotp(userId: string, now: Date) {
+    await this.db.query(
+      `UPDATE identity.users
+          SET totp_secret_enc=NULL, totp_enabled_at=NULL, updated_at=$2
+        WHERE id=$1`,
+      [userId, now],
+    );
+    await this.db.query(`DELETE FROM identity.two_fa_recovery_codes WHERE user_id=$1`, [userId]);
+    await this.db.query(`DELETE FROM identity.two_fa_challenges WHERE user_id=$1`, [userId]);
+  }
+
+  async insertTotpChallenge(c: {
+    id: string;
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    createdAt: Date;
+  }) {
+    await this.db.query(
+      `INSERT INTO identity.two_fa_challenges (id, user_id, token_hash, expires_at, created_at)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [c.id, c.userId, c.tokenHash, c.expiresAt, c.createdAt],
+    );
+  }
+
+  async findTotpChallenge(tokenHash: string) {
+    const { rows } = await this.db.query<{
+      user_id: string;
+      expires_at: Date;
+      used_at: Date | null;
+    }>(`SELECT user_id, expires_at, used_at FROM identity.two_fa_challenges WHERE token_hash=$1`, [
+      tokenHash,
+    ]);
+    const row = rows[0];
+    if (!row) return null;
+    return { userId: row.user_id, expiresAt: row.expires_at, usedAt: row.used_at };
+  }
+
+  async claimTotpChallenge(tokenHash: string, now: Date): Promise<string | null> {
+    const res = await this.db.query<{ user_id: string }>(
+      `UPDATE identity.two_fa_challenges SET used_at=$2
+        WHERE token_hash=$1 AND used_at IS NULL
+        RETURNING user_id`,
+      [tokenHash, now],
+    );
+    return res.rows[0]?.user_id ?? null;
+  }
+
+  async replaceRecoveryCodes(
+    userId: string,
+    codes: Array<{ id: string; codeHash: string; createdAt: Date }>,
+  ) {
+    await this.db.query(`DELETE FROM identity.two_fa_recovery_codes WHERE user_id=$1`, [userId]);
+    for (const c of codes) {
+      await this.db.query(
+        `INSERT INTO identity.two_fa_recovery_codes (id, user_id, code_hash, created_at)
+         VALUES ($1,$2,$3,$4)`,
+        [c.id, userId, c.codeHash, c.createdAt],
+      );
+    }
+  }
+
+  async consumeRecoveryCode(userId: string, codeHash: string, now: Date): Promise<boolean> {
+    const res = await this.db.query(
+      `UPDATE identity.two_fa_recovery_codes SET used_at=$3
+        WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL`,
+      [userId, codeHash, now],
+    );
+    return res.rowCount === 1;
+  }
 }

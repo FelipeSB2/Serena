@@ -10,7 +10,7 @@ Plano completo: `PsicoManager_Plano_de_Desenvolvimento.md` (documento-fonte do c
 ## Estado
 
 **Fase 0 — Fundação:** concluída e validada. **Fase 1 — Identidade e cadastros:** em andamento
-(F1.1 `identity` entregue; ver `docs/plans/2026-12-10-fase1-identity.md`).
+(F1.1 `identity`, F1.2 verificação de e-mail e F1.3 2FA TOTP entregues; ver `docs/plans/`).
 
 ## Começando
 
@@ -24,12 +24,13 @@ pnpm --filter @serena/api dev         # http://localhost:3000/healthz
 # variáveis já presentes no ambiente têm precedência sobre o arquivo.
 ```
 
-Testar a autenticação (F1.1):
+Testar a autenticação (F1.1–F1.3):
 
 ```bash
 curl -i -X POST localhost:3000/v1/auth/register -H 'content-type: application/json' \
   -d '{"name":"Paciente Teste","email":"voce@exemplo.com","password":"uma-senha-bem-longa"}'
 # login → cookies HttpOnly; /v1/auth/me; /v1/auth/password/forgot → e-mail (EMAIL_DRIVER=console registra no log, mascarado)
+# 2FA: /v1/auth/2fa/setup → secret+QR → /v1/auth/2fa/activate → login passa a exigir /v1/auth/2fa/challenge
 ```
 
 ## Qualidade (o mesmo que roda no CI)

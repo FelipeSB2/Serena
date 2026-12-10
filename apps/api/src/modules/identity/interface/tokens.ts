@@ -8,6 +8,12 @@ export const IDENTITY_TOKENS = {
   CHANGE_PASSWORD: Symbol('ChangePassword'),
   VERIFY_EMAIL: Symbol('VerifyEmail'),
   SEND_EMAIL_VERIFICATION: Symbol('SendEmailVerification'),
+  START_2FA_SETUP: Symbol('StartTwoFaSetup'),
+  ACTIVATE_2FA: Symbol('ActivateTwoFa'),
+  CHALLENGE_2FA: Symbol('CompleteTwoFaChallenge'),
+  DISABLE_2FA: Symbol('DisableTwoFa'),
+  REGENERATE_RECOVERY: Symbol('RegenerateRecoveryCodes'),
   REPOSITORY: Symbol('IdentityRepository'),
+  SECRET_BOX: Symbol('TotpSecretBox'),
   COOKIE_SECURE: Symbol('CookieSecure'),
 } as const;

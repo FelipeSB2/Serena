@@ -1,5 +1,16 @@
 import type { UserAccount } from '../domain/user';
 
+/**
+ * Cifra/decifra o secret TOTP em repouso (F1.3 D-F1.3-2). Porta no application —
+ * a implementação (AES-256-GCM) vive em infrastructure e a chave só no processo.
+ */
+export interface TotpSecretBox {
+  /** nonce(12B) || ciphertext || tag(16B). */
+  seal(plaintext: string): Buffer;
+  /** Lança quando o ciphertext foi adulterado ou a chave não corresponde. */
+  open(sealed: Buffer): string;
+}
+
 /** Hash de senha (port). Implementação: argon2id (ADR-0005). Trocar não toca o domínio. */
 export interface PasswordHasher {
   hash(password: string): Promise<string>;
@@ -101,4 +112,36 @@ export interface IdentityRepository {
     { ok: true; userId: string } | { ok: false; reason: 'NOT_FOUND' | 'EXPIRED' | 'USED' }
   >;
   markEmailVerified(userId: string, now: Date): Promise<void>;
+
+  // 2FA TOTP (F1.3)
+  /** Grava/substitui o secret pendente (cifrado — D-F1.3-2). Não habilita. */
+  savePendingTotpSecret(userId: string, secretEnc: Buffer, now: Date): Promise<void>;
+  /** Estado 2FA da conta — null se o usuário não existir. */
+  getTotpAuth(userId: string): Promise<{ secretEnc: Buffer | null; enabledAt: Date | null } | null>;
+  /** Habilita o 2FA a partir do secret pendente (pendência criada por savePendingTotpSecret). */
+  activateTotp(userId: string, now: Date): Promise<void>;
+  /** Desativa e limpa TUDO (colunas em users, codes de recuperação e challenges). */
+  clearTotp(userId: string, now: Date): Promise<void>;
+
+  insertTotpChallenge(c: {
+    id: string;
+    userId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    createdAt: Date;
+  }): Promise<void>;
+  /** Leitura do challenge (validação SEM consumir). null se inexistente. */
+  findTotpChallenge(
+    tokenHash: string,
+  ): Promise<{ userId: string; expiresAt: Date; usedAt: Date | null } | null>;
+  /** Claim atômico (uso único) — só o vencedor da corrida devolve true. */
+  claimTotpChallenge(tokenHash: string, now: Date): Promise<string | null>;
+
+  /** Substitui o lote inteiro de codes de recuperação (os antigos são apagados). */
+  replaceRecoveryCodes(
+    userId: string,
+    codes: Array<{ id: string; codeHash: string; createdAt: Date }>,
+  ): Promise<void>;
+  /** Consome um code de recuperação (uso único). false se não casa ou já usado. */
+  consumeRecoveryCode(userId: string, codeHash: string, now: Date): Promise<boolean>;
 }

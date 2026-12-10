@@ -38,6 +38,11 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   APP_BASE_URL: z.url().default('http://localhost:5173'),
+  // identity 2FA (F1.3): chave AES-256 (base64/base64url de 32 bytes) que cifra o secret
+  // TOTP em repouso — NUNCA commitada; gere com `openssl rand -base64 32`.
+  TOTP_ENC_KEY: z.string().min(1, 'TOTP_ENC_KEY é obrigatória (openssl rand -base64 32)'),
+  TOTP_CHALLENGE_TTL_MIN: z.coerce.number().int().min(1).max(60).default(5),
+  TOTP_ISSUER: z.string().min(1).max(50).default('Serena'),
   // Ferramentas de desenvolvimento no sandbox (JAMAIS ligar em produção):
   // expõem endpoints /sandbox/github/* e a seção de envio na página de status.
   SANDBOX_TOOLS_ENABLED: z
@@ -64,6 +69,9 @@ export interface AppConfig {
   emailVerificationResendCooldownSec: number;
   cookieSecure: boolean;
   appBaseUrl: string;
+  totpEncKey: string;
+  totpChallengeTtlMin: number;
+  totpIssuer: string;
   sandboxToolsEnabled: boolean;
   sandboxRepoPath: string;
 }
@@ -92,6 +100,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     emailVerificationResendCooldownSec: c.EMAIL_VERIFICATION_RESEND_COOLDOWN_SEC,
     cookieSecure: c.COOKIE_SECURE,
     appBaseUrl: c.APP_BASE_URL,
+    totpEncKey: c.TOTP_ENC_KEY,
+    totpChallengeTtlMin: c.TOTP_CHALLENGE_TTL_MIN,
+    totpIssuer: c.TOTP_ISSUER,
     sandboxToolsEnabled: c.SANDBOX_TOOLS_ENABLED,
     sandboxRepoPath: c.SANDBOX_REPO_PATH,
   };

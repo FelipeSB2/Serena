@@ -11,6 +11,11 @@ import { ResetPassword } from '../application/reset-password';
 import { SendEmailVerification } from '../application/send-email-verification';
 import { SessionService } from '../application/session';
 import { VerifyEmail } from '../application/verify-email';
+import { StartTwoFaSetup } from '../application/start-totp-setup';
+import { ActivateTwoFa } from '../application/activate-totp';
+import { CompleteTwoFaChallenge } from '../application/complete-two-fa-challenge';
+import { DisableTwoFa } from '../application/disable-two-fa';
+import { RegenerateRecoveryCodes } from '../application/regenerate-recovery-codes';
 import type { IdentityRepository } from '../application/ports';
 import { AuthGuard } from './auth.guard';
 import { IDENTITY_TOKENS } from './tokens';
@@ -39,6 +44,16 @@ const changeBody = z.object({
 });
 const verifyEmailBody = z.object({ token: z.string().min(20).max(200) });
 const resendVerificationBody = z.object({ email: z.email() });
+const twoFaActivateBody = z.object({ code: z.string().min(6).max(32) });
+const twoFaChallengeBody = z.object({
+  challengeToken: z.string().min(20).max(200),
+  code: z.string().min(6).max(32),
+});
+const twoFaDisableBody = z.object({
+  password: z.string().min(1).max(200),
+  code: z.string().min(6).max(32),
+});
+const recoveryCodesBody = z.object({ password: z.string().min(1).max(200) });
 
 function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
@@ -62,6 +77,14 @@ export class AuthController {
     @Inject(IDENTITY_TOKENS.VERIFY_EMAIL) private readonly verifyEmail: VerifyEmail,
     @Inject(IDENTITY_TOKENS.SEND_EMAIL_VERIFICATION)
     private readonly sendEmailVerification: SendEmailVerification,
+    @Inject(IDENTITY_TOKENS.START_2FA_SETUP) private readonly startTwoFaSetup: StartTwoFaSetup,
+    @Inject(IDENTITY_TOKENS.ACTIVATE_2FA)
+    private readonly activateTwoFaUseCase: ActivateTwoFa,
+    @Inject(IDENTITY_TOKENS.CHALLENGE_2FA)
+    private readonly completeTwoFaChallenge: CompleteTwoFaChallenge,
+    @Inject(IDENTITY_TOKENS.DISABLE_2FA) private readonly disableTwoFaUseCase: DisableTwoFa,
+    @Inject(IDENTITY_TOKENS.REGENERATE_RECOVERY)
+    private readonly regenerateRecovery: RegenerateRecoveryCodes,
     @Inject(IDENTITY_TOKENS.REPOSITORY) private readonly repo: IdentityRepository,
     @Inject(IDENTITY_TOKENS.COOKIE_SECURE) private readonly cookieSecure: boolean,
   ) {}
@@ -78,19 +101,26 @@ export class AuthController {
     @Body() raw: unknown,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<{ user: { id: string; name: string; email: string; role: string } }> {
+  ): Promise<
+    | { user: { id: string; name: string; email: string; role: string } }
+    | { twoFactorRequired: true; challengeToken: string }
+  > {
     const body = parseOrThrow(loginBody, raw);
-    const session = await this.loginUser.execute(body, {
+    const result = await this.loginUser.execute(body, {
       userAgent: req.headers['user-agent'],
       ip: req.ip,
     });
-    setSessionCookies(res, session, { secure: this.cookieSecure });
+    if (result.kind === 'totp-challenge') {
+      // Nenhum cookie de sessão é emitido antes do segundo fator (F1.3).
+      return { twoFactorRequired: true as const, challengeToken: result.challengeToken };
+    }
+    setSessionCookies(res, result.session, { secure: this.cookieSecure });
     return {
       user: {
-        id: session.userId,
-        name: session.name,
+        id: result.userId,
+        name: result.name,
         email: body.email.toLowerCase(),
-        role: session.role,
+        role: result.role,
       },
     };
   }
@@ -159,6 +189,67 @@ export class AuthController {
       .then(() => ({ status: 'ok' }));
   }
 
+  // ---- 2FA TOTP (F1.3) ----
+
+  /** Passo 1 do enrolment: secret + URI otpauth (o front renderiza o QR). */
+  @Post('2fa/setup')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  setupTwoFa(@Req() req: Request & { actor?: Actor }) {
+    return this.startTwoFaSetup.execute(req.actor!.userId);
+  }
+
+  /** Passo 2 do enrolment: confirma um código e devolve os codes de recuperação (uma vez). */
+  @Post('2fa/activate')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  activateTwoFa(@Req() req: Request & { actor?: Actor }, @Body() raw: unknown) {
+    const body = parseOrThrow(twoFaActivateBody, raw);
+    return this.activateTwoFaUseCase.execute({ userId: req.actor!.userId, code: body.code });
+  }
+
+  /** Etapa 2 do login: challengeToken + código ⇒ sessão (cookies). */
+  @Post('2fa/challenge')
+  @HttpCode(200)
+  async twoFaChallenge(
+    @Body() raw: unknown,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: { id: string; name: string; email: string; role: string } }> {
+    const body = parseOrThrow(twoFaChallengeBody, raw);
+    const result = await this.completeTwoFaChallenge.execute(body, {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip,
+    });
+    setSessionCookies(res, result.session, { secure: this.cookieSecure });
+    const email = await this.repo.getContactEmail(result.userId);
+    return {
+      user: { id: result.userId, name: result.name, email: email ?? '', role: result.role },
+    };
+  }
+
+  /** Desativa o 2FA: exige senha + código (sessão roubada sozinha não desliga). */
+  @Post('2fa/disable')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  disableTwoFa(@Req() req: Request & { actor?: Actor }, @Body() raw: unknown): Promise<void> {
+    const body = parseOrThrow(twoFaDisableBody, raw);
+    return this.disableTwoFaUseCase.execute({
+      userId: req.actor!.userId,
+      password: body.password,
+      code: body.code,
+    });
+  }
+
+  /** Novo lote de codes de recuperação (os antigos são apagados). Exige senha. */
+  @Post('2fa/recovery-codes')
+  @UseGuards(AuthGuard)
+  @HttpCode(200)
+  newRecoveryCodes(@Req() req: Request & { actor?: Actor }, @Body() raw: unknown) {
+    const body = parseOrThrow(recoveryCodesBody, raw);
+    return this.regenerateRecovery.execute({ userId: req.actor!.userId, password: body.password });
+  }
+
   @Get('me')
   @UseGuards(AuthGuard)
   async me(@Req() req: Request & { actor?: Actor }): Promise<{
@@ -169,11 +260,13 @@ export class AuthController {
       email: string;
       role: string;
       emailVerifiedAt: string | null;
+      twoFactorEnabled: boolean;
     };
   }> {
     const actor = req.actor!;
     const user = await this.repo.findById(actor.userId);
     if (!user) throw new UnauthenticatedError('SESSION_EXPIRED', 'Sessão expirada.');
+    const totp = await this.repo.getTotpAuth(user.id);
     return {
       actor,
       user: {
@@ -182,6 +275,7 @@ export class AuthController {
         email: user.email,
         role: user.role,
         emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+        twoFactorEnabled: totp?.enabledAt != null,
       },
     };
   }

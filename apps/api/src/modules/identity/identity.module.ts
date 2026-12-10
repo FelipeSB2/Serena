@@ -17,9 +17,15 @@ import { ResetPassword } from './application/reset-password';
 import { SendEmailVerification } from './application/send-email-verification';
 import { SessionService } from './application/session';
 import { VerifyEmail } from './application/verify-email';
-import type { IdentityRepository, PasswordHasher } from './application/ports';
+import { StartTwoFaSetup } from './application/start-totp-setup';
+import { ActivateTwoFa } from './application/activate-totp';
+import { CompleteTwoFaChallenge } from './application/complete-two-fa-challenge';
+import { DisableTwoFa } from './application/disable-two-fa';
+import { RegenerateRecoveryCodes } from './application/regenerate-recovery-codes';
+import type { IdentityRepository, PasswordHasher, TotpSecretBox } from './application/ports';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 import { PgIdentityRepository } from './infrastructure/pg-identity-repository';
+import { AesGcmTotpSecretBox, parseTotpEncKey } from './infrastructure/totp-secret-box';
 import { AuthController } from './interface/auth.controller';
 import { IDENTITY_TOKENS } from './interface/tokens';
 
@@ -31,6 +37,12 @@ export interface IdentityModuleOptions {
   emailVerificationTtlMs: number;
   emailVerificationResendCooldownMs: number;
   cookieSecure: boolean;
+  /** Chave AES-256 (base64/base64url de 32 bytes) — cifra o secret TOTP em repouso (F1.3). */
+  totpEncKey: string;
+  /** TTL do challenge intermediário do login em duas etapas (F1.3). */
+  totpChallengeTtlMs: number;
+  /** Emissor exibido no app autenticador (`otpauth://totp/<issuer>:<email>`). */
+  totpIssuer?: string;
   /** Permite trocar o hasher em testes (default: Argon2PasswordHasher). */
   passwordHasherProvider?: Provider;
 }
@@ -116,6 +128,7 @@ export class IdentityModule {
             TOKENS.CLOCK,
             TOKENS.TRANSACTION_MANAGER,
             IDENTITY_TOKENS.SESSIONS,
+            TOKENS.ID_GENERATOR,
           ],
           useFactory: (
             repo: IdentityRepository,
@@ -123,7 +136,8 @@ export class IdentityModule {
             clock: Clock,
             txm: TransactionManager,
             sessions: SessionService,
-          ) => new Login(repo, hasher, clock, txm, sessions),
+            ids: IdGenerator,
+          ) => new Login(repo, hasher, clock, txm, sessions, ids, options.totpChallengeTtlMs),
         },
         {
           provide: IDENTITY_TOKENS.REQUEST_RESET,
@@ -210,6 +224,95 @@ export class IdentityModule {
             }),
         },
         { provide: IDENTITY_TOKENS.COOKIE_SECURE, useValue: options.cookieSecure },
+        {
+          provide: IDENTITY_TOKENS.SECRET_BOX,
+          // Falha no arranque se a chave não decodificar 32 bytes (fail-fast, D-F1.3-2).
+          useFactory: (): TotpSecretBox =>
+            new AesGcmTotpSecretBox(parseTotpEncKey(options.totpEncKey)),
+        },
+        {
+          provide: IDENTITY_TOKENS.START_2FA_SETUP,
+          inject: [
+            IDENTITY_TOKENS.REPOSITORY,
+            IDENTITY_TOKENS.SECRET_BOX,
+            TOKENS.CLOCK,
+            TOKENS.TRANSACTION_MANAGER,
+          ],
+          useFactory: (
+            repo: IdentityRepository,
+            box: TotpSecretBox,
+            clock: Clock,
+            txm: TransactionManager,
+          ) => new StartTwoFaSetup(repo, box, clock, txm, options.totpIssuer ?? 'Serena'),
+        },
+        {
+          provide: IDENTITY_TOKENS.ACTIVATE_2FA,
+          inject: [
+            IDENTITY_TOKENS.REPOSITORY,
+            IDENTITY_TOKENS.SECRET_BOX,
+            TOKENS.ID_GENERATOR,
+            TOKENS.CLOCK,
+            TOKENS.TRANSACTION_MANAGER,
+          ],
+          useFactory: (
+            repo: IdentityRepository,
+            box: TotpSecretBox,
+            ids: IdGenerator,
+            clock: Clock,
+            txm: TransactionManager,
+          ) => new ActivateTwoFa(repo, box, ids, clock, txm),
+        },
+        {
+          provide: IDENTITY_TOKENS.CHALLENGE_2FA,
+          inject: [
+            IDENTITY_TOKENS.REPOSITORY,
+            IDENTITY_TOKENS.SECRET_BOX,
+            TOKENS.CLOCK,
+            TOKENS.TRANSACTION_MANAGER,
+            IDENTITY_TOKENS.SESSIONS,
+          ],
+          useFactory: (
+            repo: IdentityRepository,
+            box: TotpSecretBox,
+            clock: Clock,
+            txm: TransactionManager,
+            sessions: SessionService,
+          ) => new CompleteTwoFaChallenge(repo, box, clock, txm, sessions),
+        },
+        {
+          provide: IDENTITY_TOKENS.DISABLE_2FA,
+          inject: [
+            IDENTITY_TOKENS.REPOSITORY,
+            HASHER,
+            IDENTITY_TOKENS.SECRET_BOX,
+            TOKENS.CLOCK,
+            TOKENS.TRANSACTION_MANAGER,
+          ],
+          useFactory: (
+            repo: IdentityRepository,
+            hasher: PasswordHasher,
+            box: TotpSecretBox,
+            clock: Clock,
+            txm: TransactionManager,
+          ) => new DisableTwoFa(repo, hasher, box, clock, txm),
+        },
+        {
+          provide: IDENTITY_TOKENS.REGENERATE_RECOVERY,
+          inject: [
+            IDENTITY_TOKENS.REPOSITORY,
+            HASHER,
+            TOKENS.ID_GENERATOR,
+            TOKENS.CLOCK,
+            TOKENS.TRANSACTION_MANAGER,
+          ],
+          useFactory: (
+            repo: IdentityRepository,
+            hasher: PasswordHasher,
+            ids: IdGenerator,
+            clock: Clock,
+            txm: TransactionManager,
+          ) => new RegenerateRecoveryCodes(repo, hasher, ids, clock, txm),
+        },
       ],
       exports: [IDENTITY_TOKENS.SESSIONS, IDENTITY_TOKENS.REPOSITORY],
     };

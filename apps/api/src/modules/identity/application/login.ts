@@ -1,18 +1,26 @@
-import type { Clock, TransactionManager } from '../../shared-kernel/public-api';
+import type { Clock, IdGenerator, TransactionManager } from '../../shared-kernel/public-api';
 import { RuleViolationError, UnauthenticatedError } from '../../shared-kernel/public-api';
 import { lockDurationFor } from '../domain/lockout-policy';
 import { normalizeEmail } from '../domain/user';
+import { generateOpaqueToken } from '../domain/tokens';
 import type { PasswordHasher, IdentityRepository, IssuedSession } from './ports';
 import type { SessionService, SessionContext } from './session';
 
+/** Login em duas etapas (F1.3): sessão imediata OU desafio TOTP quando o 2FA está ativo. */
+export type LoginResult =
+  | { kind: 'session'; session: IssuedSession; userId: string; role: string; name: string }
+  | { kind: 'totp-challenge'; challengeToken: string };
+
 /**
  * Login com bloqueio progressivo por conta e resposta indistinguível para e-mail inexistente.
+ * Contas com 2FA ativo não recebem sessão aqui: recebem um `challengeToken` opaco de
+ * uso único (TTL curto) que o `CompleteTwoFaChallenge` troca pela sessão (D-F1.3-4).
  *
  * Nota transacional: a leitura e a verificação argon2 ficam FORA de transação (não seguram
  * conexão durante o hash); a gravação do contador de falhas acontece em transação PRÓPRIA —
  * ela precisa sobreviver ao erro que a origina (um `throw` dentro da mesma transação faria
  * rollback do contador, anulando o bloqueio). O caminho de sucesso (zerar contador + emitir
- * sessão) é atômico em uma única transação.
+ * sessão ou challenge) é atômico em uma única transação.
  */
 export class Login {
   constructor(
@@ -21,12 +29,14 @@ export class Login {
     private readonly clock: Clock,
     private readonly txm: TransactionManager,
     private readonly sessions: SessionService,
+    private readonly ids: IdGenerator,
+    private readonly totpChallengeTtlMs: number,
   ) {}
 
   async execute(
     input: { email: string; password: string },
     context: SessionContext = {},
-  ): Promise<IssuedSession & { userId: string; role: string; name: string }> {
+  ): Promise<LoginResult> {
     const user = await this.repo.findByEmail(normalizeEmail(input.email));
 
     // Mesmo caminho para e-mail inexistente: hash dummy + erro idêntico (timing).
@@ -54,10 +64,27 @@ export class Login {
       throw new UnauthenticatedError('INVALID_CREDENTIALS', 'E-mail ou senha incorretos.');
     }
 
+    const totp = await this.repo.getTotpAuth(user.id);
+    if (totp?.enabledAt) {
+      // 2FA ativo: nenhum cookie é emitido aqui; o desafio vale por TTL curto e uso único.
+      const token = generateOpaqueToken();
+      const now = this.clock.now();
+      await this.txm.run(() =>
+        this.repo.insertTotpChallenge({
+          id: this.ids.next(),
+          userId: user.id,
+          tokenHash: token.hash,
+          expiresAt: new Date(now.getTime() + this.totpChallengeTtlMs),
+          createdAt: now,
+        }),
+      );
+      return { kind: 'totp-challenge', challengeToken: token.value };
+    }
+
     return this.txm.run(async () => {
       await this.repo.registerSuccessfulLogin(user.id);
       const session = await this.sessions.issue({ id: user.id }, context);
-      return { ...session, userId: user.id, role: user.role, name: user.name };
+      return { kind: 'session', session, userId: user.id, role: user.role, name: user.name };
     });
   }
 }
