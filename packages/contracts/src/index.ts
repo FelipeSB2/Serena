@@ -166,6 +166,120 @@ export const createTemplateBodySchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// payments (F2.1) — M06 pagamentos com provider manual
+// ---------------------------------------------------------------------------
+
+export const paymentStatusSchema = z.enum([
+  'PENDING',
+  'CONFIRMED',
+  'REJECTED',
+  'CANCELLED',
+  'REFUNDED',
+]);
+export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
+
+export const paymentSchema = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  reference: z.object({ type: z.string(), id: z.string() }),
+  kind: z.string(),
+  amountCents: z.number().int(),
+  currency: z.string(),
+  method: z.string(),
+  status: paymentStatusSchema,
+  instructions: z.string(),
+  requestedAt: z.string(),
+  confirmedAt: z.string().nullable(),
+  rejectedReason: z.string().nullable(),
+  refundedAt: z.string().nullable(),
+});
+export type Payment = z.infer<typeof paymentSchema>;
+export const paymentListResponseSchema = z.object({ items: z.array(paymentSchema) });
+/** POST :id/confirm|reject|cancel|refund — `changed=false` é o no-op idempotente. */
+export const paymentActionResponseSchema = z.object({
+  payment: paymentSchema,
+  changed: z.boolean(),
+});
+
+// ---------------------------------------------------------------------------
+// purchases (F2.3) — M05 compra com snapshot de termos
+// ---------------------------------------------------------------------------
+
+export const purchaseStatusSchema = z.enum([
+  'PENDING_PAYMENT',
+  'ACTIVE',
+  'EXHAUSTED',
+  'EXPIRED',
+  'CANCELLED',
+  'REJECTED',
+  'REFUNDED',
+]);
+export type PurchaseStatus = z.infer<typeof purchaseStatusSchema>;
+
+export const purchaseTermsSnapshotSchema = z.object({
+  templateId: z.string(),
+  templateVersion: z.number().int(),
+  name: z.string(),
+  sessions: z.number().int(),
+  sessionDurationMin: z.number().int(),
+  totalPriceCents: z.number().int(),
+  validityDays: z.number().int(),
+  issuedAt: z.string(),
+});
+export type PurchaseTermsSnapshot = z.infer<typeof purchaseTermsSnapshotSchema>;
+
+export const purchaseSchema = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  templateId: z.string(),
+  status: purchaseStatusSchema,
+  terms: purchaseTermsSnapshotSchema,
+  termsAcceptedAt: z.string(),
+  activatedAt: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type Purchase = z.infer<typeof purchaseSchema>;
+export const purchaseListResponseSchema = z.object({ items: z.array(purchaseSchema) });
+/** POST /v1/patients/me/purchases — compra + pagamento nascem juntos (§9.1). */
+export const purchaseCreatedSchema = z.object({
+  purchase: purchaseSchema,
+  payment: z.object({
+    id: z.string(),
+    amountCents: z.number().int(),
+    currency: z.string(),
+    instructions: z.string(),
+  }),
+});
+export type PurchaseCreated = z.infer<typeof purchaseCreatedSchema>;
+
+// ---------------------------------------------------------------------------
+// credits (F2.2) — M07 lotes e saldo
+// ---------------------------------------------------------------------------
+
+export const creditLotSchema = z.object({
+  id: z.string(),
+  origin: z.enum(['PURCHASE', 'GRACE_RETURN', 'BONUS', 'ADJUSTMENT']),
+  purchaseId: z.string().nullable(),
+  total: z.number().int(),
+  available: z.number().int(),
+  expiresAt: z.string().nullable(),
+});
+export type CreditLot = z.infer<typeof creditLotSchema>;
+
+export const creditBalanceResponseSchema = z.object({
+  balance: z.object({
+    patientId: z.string(),
+    available: z.number().int(),
+    reserved: z.number().int(),
+    consumed: z.number().int(),
+    expired: z.number().int(),
+  }),
+  lots: z.array(creditLotSchema),
+});
+export type CreditBalanceResponse = z.infer<typeof creditBalanceResponseSchema>;
+
+// ---------------------------------------------------------------------------
 // Fixtures — módulos das Fases 2–6 (dados de demonstração, SEMPRE sinalizados)
 // ---------------------------------------------------------------------------
 

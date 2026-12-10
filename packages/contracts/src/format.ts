@@ -5,9 +5,10 @@ export function formatBRL(cents: number): string {
 }
 
 export function formatDateBR(isoDate: string): string {
+  // Aceita 'YYYY-MM-DD' e ISO datetime completo ('2026-12-10T12:59:06.811Z').
   const [y, m, d] = isoDate.split('-');
   if (!y || !m || !d) return isoDate;
-  return `${d}/${m}/${y}`;
+  return `${d.slice(0, 2)}/${m}/${y}`;
 }
 
 const WEEKDAYS_LONG = [

@@ -92,7 +92,10 @@ test.describe('web-patient (/app)', () => {
     await expect(page.getByRole('heading', { name: /^Olá, Maria!/ })).toBeVisible();
     await page.getByRole('link', { name: 'Meus pacotes' }).click();
     await expect(page.getByRole('heading', { name: 'Meus pacotes' })).toBeVisible();
-    await expect(page.getByText('Pacote Essencial').first()).toBeVisible();
+    // F2.5: saldo REAL (0 sem créditos) + catálogo real da clínica.
+    await expect(page.getByLabel('Saldo de sessões')).toBeVisible();
+    await expect(page.getByText('Escolha um pacote abaixo para comprar sessões.')).toBeVisible();
+    await expect(page.getByText('Essencial').first()).toBeVisible();
     await page.getByRole('link', { name: 'Perfil' }).click();
     await expect(page.getByRole('heading', { name: 'Meu perfil' })).toBeVisible();
     await expect(page.getByText(PATIENT.email)).toBeVisible();

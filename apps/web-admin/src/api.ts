@@ -7,6 +7,7 @@ import {
   patientCreatedSchema,
   patientListResponseSchema,
   patientResponseSchema,
+  paymentListResponseSchema,
   professionalResponseSchema,
   sessionGrantedSchema,
   type LoginResponse,
@@ -14,6 +15,7 @@ import {
   type PackageTemplate,
   type Patient,
   type PatientCreated,
+  type Payment,
   type Professional,
   type SessionUser,
 } from '@serena/contracts';
@@ -141,4 +143,30 @@ export async function setPackageStatus(
   action: 'activate' | 'deactivate',
 ): Promise<void> {
   await apiFetch(`${V1}/packages/${id}/${action}`, { method: 'POST' });
+}
+
+// --- payments (F2.1) ---
+
+export async function listPayments(params?: {
+  status?: 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED' | 'REFUNDED';
+  patientId?: string;
+}): Promise<Payment[]> {
+  const search = new URLSearchParams();
+  if (params?.status) search.set('status', params.status);
+  if (params?.patientId) search.set('patientId', params.patientId);
+  const qs = search.size > 0 ? `?${search.toString()}` : '';
+  return paymentListResponseSchema.parse(await apiFetch<unknown>(`${V1}/payments${qs}`)).items;
+}
+
+export async function confirmPayment(id: string): Promise<void> {
+  // Resposta: { payment, changed } — a tela revalida a lista.
+  await apiFetch(`${V1}/payments/${id}/confirm`, { method: 'POST' });
+}
+
+export async function rejectPayment(id: string, reason: string): Promise<void> {
+  await apiFetch(`${V1}/payments/${id}/reject`, { method: 'POST', body: { reason } });
+}
+
+export async function refundPayment(id: string): Promise<void> {
+  await apiFetch(`${V1}/payments/${id}/refund`, { method: 'POST' });
 }

@@ -2,10 +2,10 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck2, CalendarDays, ChevronRight, Clock3, Briefcase } from 'lucide-react';
 import { formatBRL, formatDateBR, firstName } from '@serena/contracts';
-import { fixtureBalance, fixtureUpcoming } from '@serena/contracts';
-import { Badge, Button, Card, DemoBadge } from '@serena/ui';
+import { fixtureUpcoming } from '@serena/contracts';
+import { Badge, Button, Card } from '@serena/ui';
 import { useAuth } from '../auth';
-import { fetchActivePackages } from '../api';
+import { fetchActivePackages, fetchMyCredits } from '../api';
 
 /** Home do paciente — referência "Olá, Maria!" (saldo + agendar + próximos + atalhos). */
 export function HomeScreen() {
@@ -14,6 +14,10 @@ export function HomeScreen() {
     queryKey: ['patient-packages'],
     queryFn: fetchActivePackages,
   });
+  // Saldo REAL de créditos (F2.2); enquanto não há créditos, mostramos 0.
+  const credits = useQuery({ queryKey: ['my-credits'], queryFn: fetchMyCredits });
+  const sessionsLeft = credits.data?.balance.available ?? 0;
+  const nextExpiry = credits.data?.lots.find((l) => l.expiresAt)?.expiresAt ?? null;
 
   const name = user ? firstName(user.name) : '';
 
@@ -28,19 +32,18 @@ export function HomeScreen() {
         aria-label="Saldo de sessões"
         className="relative overflow-hidden rounded-card bg-cream p-5 shadow-soft"
       >
-        <DemoBadge className="absolute right-4 top-4" />
         <p className="text-xs font-bold uppercase tracking-wide text-ink/60">Seu saldo</p>
         <div className="mt-1 flex items-end justify-between">
           <p className="font-brand text-4xl font-semibold text-ink">
-            {fixtureBalance.sessionsLeft}{' '}
-            <span className="text-lg font-normal">
-              {fixtureBalance.sessionsLeft === 1 ? 'sessão' : 'sessões'}
-            </span>
+            {sessionsLeft}{' '}
+            <span className="text-lg font-normal">{sessionsLeft === 1 ? 'sessão' : 'sessões'}</span>
           </p>
           <CalendarDays className="size-8 text-primary" aria-hidden="true" />
         </div>
         <p className="mt-1 text-xs font-semibold text-ink/60">
-          válidas até {formatDateBR(fixtureBalance.validUntil)}
+          {nextExpiry
+            ? `válidas até ${formatDateBR(nextExpiry)}`
+            : 'compre um pacote para ganhar sessões'}
         </p>
       </section>
 

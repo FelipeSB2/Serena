@@ -2,17 +2,23 @@
 import {
   ApiError,
   apiFetch,
+  creditBalanceResponseSchema,
   loginResponseSchema,
   meResponseSchema,
   packageListResponseSchema,
   patientCreatedSchema,
   patientResponseSchema,
+  purchaseCreatedSchema,
+  purchaseListResponseSchema,
   sessionGrantedSchema,
+  type CreditBalanceResponse,
   type LoginResponse,
   type MeResponse,
   type PackageTemplate,
   type Patient,
   type PatientCreated,
+  type Purchase,
+  type PurchaseCreated,
   type SessionUser,
 } from '@serena/contracts';
 
@@ -109,4 +115,27 @@ export async function createPatientProfile(input: {
 export async function fetchActivePackages(): Promise<PackageTemplate[]> {
   const raw = await apiFetch<unknown>(`${V1}/packages`);
   return packageListResponseSchema.parse(raw).items;
+}
+
+// --- compras e créditos (F2.3/F2.2) ---
+
+export async function fetchMyCredits(): Promise<CreditBalanceResponse> {
+  return creditBalanceResponseSchema.parse(await apiFetch<unknown>(`${V1}/credits/me`));
+}
+
+export async function fetchMyPurchases(): Promise<Purchase[]> {
+  return purchaseListResponseSchema.parse(await apiFetch<unknown>(`${V1}/patients/me/purchases`))
+    .items;
+}
+
+/** Aceite dos termos: envia a versão exibida — se mudou, o servidor responde 409. */
+export async function requestPurchase(input: {
+  templateId: string;
+  acceptedTemplateVersion: number;
+}): Promise<PurchaseCreated> {
+  const raw = await apiFetch<unknown>(`${V1}/patients/me/purchases`, {
+    method: 'POST',
+    body: input,
+  });
+  return purchaseCreatedSchema.parse(raw);
 }
