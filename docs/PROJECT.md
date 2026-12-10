@@ -1,7 +1,7 @@
 # PsicoManager — Registro do Projeto (continuidade)
 
 > **Propósito:** este é o documento central de continuidade. Qualquer sessão nova começa aqui.
-> Última atualização: 2026-12-10 · Mantenedor: agente de continuidade
+> Última atualização: 2026-12-10 (sessão 2) · Mantenedor: agente de continuidade
 > Documentos irmãos: [Plano de desenvolvimento](../../../upload/PsicoManager_Plano_de_Desenvolvimento.md) (fonte da verdade funcional) · `docs/adr/` (decisões estruturais) · `docs/plans/` (planos de ações complexas)
 
 ---
@@ -14,13 +14,20 @@
 | **1 — Identidade e cadastros** | **Em andamento**         | **F1.1 `identity` concluída** (ver §2.2); F1.2–F1.7 pendentes; `professionals`, `patients`, `catalog` e shells web não iniciados |
 | 2–6                            | Não iniciadas            | —                                                                                                                                |
 
-**Validação executada em 2026-12-10 (ambiente local, PostgreSQL 16 real):**
-`pnpm install` ok (após fix do `allowBuilds`) · `format:check`, `lint`, `typecheck`, `arch` ok · **80 testes passando (39 unit + 41 integração)** · `build` ok · migrações aplicadas do zero e incremental · API sobe (`/healthz`, `/readyz`) · **fluxo real de recuperação de senha validado ponta a ponta** (endpoint → identity → DB → outbox → job → e-mail) · idempotência de API verificada no diagnóstico da Fase 0 (replay = mesma resposta; corpo diferente na mesma chave = 409 `IDEMPOTENCY_KEY_REUSED`).
+**Validação executada em 2026-12-10 (sessão 1, ambiente local, PostgreSQL 16 real):**
+`pnpm install` ok (após fix do `allowBuilds`) · `format:check`, `lint`, `typecheck`, `arch` ok · 80 testes passando (39 unit + 41 integração) · `build` ok · migrações aplicadas do zero e incremental · API sobe (`/healthz`, `/readyz`) · fluxo real de recuperação de senha validado ponta a ponta (endpoint → identity → DB → outbox → job → e-mail) · idempotência de API verificada no diagnóstico da Fase 0.
 
-**Ambiente de trabalho desta sessão (não versionado no repo):**
+**Validação executada em 2026-12-10 (sessão 2, sandbox):** pipeline completo revalidado com **81 testes** (novo teste do `GET /`) · migrações do zero revalidadas (após reset do banco dev — ver §4 P-08) · **smoke test HTTP real pela porta 3000**: register 201 → login 200 (cookies HttpOnly) → `/me` 200/401 → forgot 202 → outbox 100% `PUBLISHED` → notificação `SENT` → e-mail mascarado no log → logout 204 → `/me` 401 · preview do painel validado (`{"status":"ready"}`).
 
-- PostgreSQL 16 portável em `/home/z/my-project/.postgres` (usuário `psico`, porta `54329`, bancos `psicomanager` e `psicomanager_test`), levantado por `scripts/setup-postgres.sh` (raiz do workspace, fora do repo).
-- Sem Docker disponível no sandbox; o `docker-compose.yml` do projeto permanece a forma canônica de subir o banco local.
+**Ambiente de trabalho (não versionado no repo):**
+
+- Projeto em `/home/z/my-project/psicomanager` (achatado na sessão 2; antes `psicomanager/psicomanager`).
+- PostgreSQL 16 portável em `/home/z/my-project/.postgres` (usuário `psico`, porta `54329`, bancos `psicomanager` e `psicomanager_test`), levantado por `scripts/setup-postgres.sh`.
+- **Scripts do workspace** (raiz `/home/z/my-project/scripts/`): `pnpm.sh` (resolve o pnpm 12.28 sem instalação global, com shim p/ chamadas aninhadas), `quality-pipeline.sh` (o mesmo pipeline do CI), `run-api.sh` (migra + sobe a API detached na porta 3000, log em `logs/api.log`).
+- A porta 3000 é a única exposta pelo painel de preview do sandbox; `GET /` serve um índice HTML legível (status + endpoints).
+- O sandbox injeta `DATABASE_URL` próprio no ambiente (template do workspace) — `run-api.sh` exporta a URL correta explicitamente, pois env real vence `--env-file`.
+- Sem Docker disponível no sandbox; o `docker-compose.yml` do projeto permanece a forma canônica fora daqui.
+- **Modelo de entrega (sessão 2):** sandbox rodando/testado + GitHub privado como fonte da verdade — ver [`docs/runbooks/github-privado.md`](runbooks/github-privado.md) e [`docs/plans/2026-12-10-entrega-sandbox-github.md`](plans/2026-12-10-entrega-sandbox-github.md). Push inicial pendente de ação do usuário (repo + PAT).
 
 ## 2. O que existe hoje (código × documentação)
 
@@ -61,8 +68,20 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - [x] F1.1: módulo `identity` completo — registro, login, sessões opacas com rotação de refresh, logout, recuperação de senha (primeiro fluxo real de e-mail), troca de senha, bloqueio progressivo, `AuthGuard`/`RequireRole`, eventos; 80 testes verdes.
 - [x] Remoção do `walking-skeleton` (código + migração `0005` DROP SCHEMA + rota + wiring), com os testes genéricos do composition root preservados em `src/__tests__/api.int.test.ts`.
 
+### Concluídas na sessão 2 (2026-12-10)
+
+- [x] Mudança do modelo de entrega: zip → sandbox executando + GitHub privado (plano `docs/plans/2026-12-10-entrega-sandbox-github.md`).
+- [x] Estrutura achatada `psicomanager/psicomanager` → `psicomanager`; scripts de ambiente do workspace (`pnpm.sh`, `quality-pipeline.sh`, `run-api.sh`).
+- [x] Correção do carregamento de `apps/api/.env` (`--env-file-if-exists` em `dev`/`migrate`; `engines.node >= 22.9.0`).
+- [x] Índice HTML em `GET /` + teste de integração (necessário ao painel de preview do sandbox).
+- [x] Reset do banco dev (checksum de rascunho pré-commit da sessão 1 — ver P-08) e revalidação das migrações do zero.
+- [x] Pipeline completo no sandbox: format/lint/typecheck/arch/**81 testes**/build, tudo verde.
+- [x] Smoke test HTTP real na porta 3000 (auth completa + outbox + notificação + shutdown gracioso ~500ms).
+- [x] Auditoria de segredos no histórico git (limpo) e runbook do GitHub privado.
+
 ### Pendentes (ordenadas por prioridade/dependência)
 
+- [ ] **Push inicial para o GitHub privado** — aguardando usuário criar repo + PAT (runbook `docs/runbooks/github-privado.md`).
 - [ ] **F1.2** — verificação de e-mail no cadastro (D-10): tabela `email_verification_tokens`, endpoint `/v1/auth/verify-email`, reenvio com rate limit.
 - [ ] **F1.3** — 2FA TOTP para a profissional (D-10).
 - [ ] **F1.4** — módulo `professionals` (M02): tabela, seed da profissional (com senha inicial forçando troca), fuso horário (D-14), `assertProfessionalActive`, preenchimento de `Actor.professionalId`.
@@ -73,17 +92,33 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 
 ## 4. Problemas identificados / fragilidades
 
-| #    | Problema                                                                                                             | Gravidade | Estado                                                                                                              |
-| ---- | -------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
-| P-01 | `pnpm install --frozen-lockfile` falhava com pnpm 12 (`ERR_PNPM_IGNORED_BUILDS`, esbuild) — afetaria CI e Dockerfile | Alta      | **Corrigido** (`allowBuilds`)                                                                                       |
-| P-02 | Suspeita de byte ESC no `ci.yml`                                                                                     | —         | **Investigado e descartado** (artefato de exibição; bytes corretos)                                                 |
-| P-03 | Sem ambiente staging/deploy (exigia infra de hospedagem)                                                             | Média     | Pendente (Fase 6 / decisão de hospedagem)                                                                           |
-| P-04 | Papéis de banco `migrator_role`/`app_role` não existem                                                               | Baixa     | Planejado para Fase 2 (ledger imutável)                                                                             |
-| P-05 | Tokens de recuperação transitam no payload do evento/outbox e da notificação (necessário para o e-mail)              | Média     | Mitigado: expiração 60 min, uso único, hash no banco; retenção/limpeza do outbox na Fase 6 (registrado no ADR-0005) |
-| P-06 | Bloqueio de conta é por conta (não por IP) — ataque distribuído em muitas contas não é mitigado                      | Média     | Registrado; rate limit por IP no platform (proxy/limiter) na Fase 6                                                 |
-| P-07 | `Actor.professionalId` ficou `string \| null` até M02 existir                                                        | Baixa     | Temporário; M02 (F1.4) fecha                                                                                        |
+| #    | Problema                                                                                                                                                                                                                                 | Gravidade | Estado                                                                                                                                                                                                |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-01 | `pnpm install --frozen-lockfile` falhava com pnpm 12 (`ERR_PNPM_IGNORED_BUILDS`, esbuild) — afetaria CI e Dockerfile                                                                                                                     | Alta      | **Corrigido** (`allowBuilds`)                                                                                                                                                                         |
+| P-02 | Suspeita de byte ESC no `ci.yml`                                                                                                                                                                                                         | —         | **Investigado e descartado** (artefato de exibição; bytes corretos)                                                                                                                                   |
+| P-03 | Sem ambiente staging/deploy (exigia infra de hospedagem)                                                                                                                                                                                 | Média     | Pendente (Fase 6 / decisão de hospedagem)                                                                                                                                                             |
+| P-04 | Papéis de banco `migrator_role`/`app_role` não existem                                                                                                                                                                                   | Baixa     | Planejado para Fase 2 (ledger imutável)                                                                                                                                                               |
+| P-05 | Tokens de recuperação transitam no payload do evento/outbox e da notificação (necessário para o e-mail)                                                                                                                                  | Média     | Mitigado: expiração 60 min, uso único, hash no banco; retenção/limpeza do outbox na Fase 6 (registrado no ADR-0005)                                                                                   |
+| P-06 | Bloqueio de conta é por conta (não por IP) — ataque distribuído em muitas contas não é mitigado                                                                                                                                          | Média     | Registrado; rate limit por IP no platform (proxy/limiter) na Fase 6                                                                                                                                   |
+| P-07 | `Actor.professionalId` ficou `string \| null` até M02 existir                                                                                                                                                                            | Baixa     | Temporário; M02 (F1.4) fecha                                                                                                                                                                          |
+| P-08 | `apps/api/.env` era documentado ("copie de .env.example") mas **nada o carregava**; README exigia `export` manual como contorno; o banco dev da sessão 1 guardou checksum de migração rascunho (0005) aplicada antes da formatação final | Média     | **Corrigido** na sessão 2: `--env-file-if-exists` em `dev`/`migrate` + `engines >= 22.9.0`; banco dev resetado e remigrado. Lição: nunca aplicar migração rascunho no banco dev antes do commit final |
+| P-09 | `tsx watch` em restart segura a porta 3000 por até ~5s (force-kill) e perde o stdout do filho moribundo (logs de e-mail "somem" durante a janela de sobreposição)                                                                        | Baixa     | Só afeta desenvolvimento; `run-api.sh` reinicia limpo. Shutdown por SIGTERM do processo real medido em ~500ms (produção ok). Registrado como observação de ambiente                                   |
+| P-10 | Sandbox injeta `DATABASE_URL` próprio (SQLite do template) no ambiente, que vence `--env-file`                                                                                                                                           | Baixa     | Mitigado: `run-api.sh` exporta a URL do PG embutido explicitamente                                                                                                                                    |
 
 ## 5. Registro de alterações (changelog de sessões)
+
+### 2026-12-10 — Sessão de continuidade 2 (mudança do modelo de entrega)
+
+- **Novo modelo de entrega:** projeto executando e sendo testado no sandbox (API na porta 3000 com
+  painel de preview) + GitHub privado como fonte da verdade; fim das entregas por zip.
+- Correções: carregamento de `apps/api/.env` em `dev`/`migrate` (`--env-file-if-exists`, engines
+  `>=22.9.0`); reset do banco dev com checksum divergente (P-08).
+- Novo: índice HTML em `GET /` + teste; scripts de ambiente do workspace
+  (`pnpm.sh`, `quality-pipeline.sh`, `run-api.sh`); diretório achatado para `psicomanager/`.
+- Validação: pipeline completo (81 testes) + smoke test HTTP real + shutdown gracioso ~500ms.
+- Documentação: runbook `docs/runbooks/github-privado.md`, plano
+  `docs/plans/2026-12-10-entrega-sandbox-github.md`.
+- Pendência entregue ao usuário: push inicial do GitHub (repo + PAT).
 
 ### 2026-12-10 — Sessão de continuidade 1 (este documento)
 
@@ -118,3 +153,5 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 | 2026-12-10 | Contador de falhas de login em transação própria, com incremento atômico (`UPDATE ... RETURNING`)                     | Gravação precisa sobreviver ao erro que a origina; elimina corrida entre tentativas paralelas                                         | plano F1.1 §9    |
 | 2026-12-10 | Testes E2E que sobem a `AppModule` vivem em `src/__tests__/` (composition root)                                       | Regra de arquitetura `modules-do-not-import-platform-or-app`                                                                          | plano F1.1 §9    |
 | 2026-12-10 | Injeção no identity sempre com `@Inject(TOKEN)` explícito                                                             | Sem `emitDecoratorMetadata` (ADR-0001), Nest não resolve por tipo                                                                     | ADR-0001/0005    |
+| 2026-12-10 | `.env` carregado por `--env-file-if-exists` (Node nativo), sem dependência de dotenv; env real tem precedência        | O arquivo era documentado mas nunca carregado; zero dependências novas; `engines >= 22.9.0`                                           | Sessão 2, P-08   |
+| 2026-12-10 | `GET /` serve índice HTML estático (não JSON)                                                                         | Painel de preview exige HTTP 200 na raiz; página orientada a humanos, saúde real em `/healthz` `/readyz`                              | Sessão 2         |
