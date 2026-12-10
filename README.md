@@ -14,9 +14,10 @@ Plano completo: `PsicoManager_Plano_de_Desenvolvimento.md`. Estado e continuidad
 pnpm install
 docker compose up -d db                     # PostgreSQL 16 (+ banco psicomanager_test)
 cp .env.example apps/api/.env
-export DATABASE_URL=postgres://psico:psico@localhost:5432/psicomanager
 pnpm --filter @psicomanager/api migrate     # aplica migrações de todos os módulos, em ordem global
 pnpm --filter @psicomanager/api dev         # http://localhost:3000/healthz
+# `dev` e `migrate` carregam apps/api/.env automaticamente (--env-file-if-exists);
+# variáveis já presentes no ambiente têm precedência sobre o arquivo.
 ```
 
 Testar a autenticação (F1.1):

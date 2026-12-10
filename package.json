@@ -5,7 +5,7 @@
   "description": "PsicoManager — gerenciamento de atendimentos psicológicos (monólito modular)",
   "packageManager": "pnpm@12.28.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9.0"
   },
   "scripts": {
     "lint": "pnpm -r lint",
