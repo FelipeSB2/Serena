@@ -14,6 +14,7 @@ import type {
 import type { PatientRepository } from '../patients/public-api';
 import { PgPatientsRepository } from '../patients/public-api';
 import { GrantCredits } from './application/grant-credits';
+import { RevokeCredits } from './application/revoke-credits';
 import { GetBalance, GetHistory } from './application/get-balance';
 import { ManualAdjust } from './application/manual-adjust';
 import { ExpireDueLots } from './application/expire-due-lots';
@@ -62,6 +63,25 @@ export class CreditsModule {
           publisher: EventPublisher,
           events: EventFactory,
         ) => new GrantCredits(repo, ids, clock, txm, publisher, events),
+      },
+      {
+        provide: CREDITS_TOKENS.REVOKE,
+        inject: [
+          CREDITS_TOKENS.REPOSITORY,
+          TOKENS.ID_GENERATOR,
+          TOKENS.TRANSACTION_MANAGER,
+          TOKENS.CLOCK,
+          TOKENS.EVENT_PUBLISHER,
+          TOKENS.EVENT_FACTORY,
+        ],
+        useFactory: (
+          repo: CreditsRepository,
+          ids: IdGenerator,
+          txm: TransactionManager,
+          clock: Clock,
+          publisher: EventPublisher,
+          events: EventFactory,
+        ) => new RevokeCredits(repo, ids, txm, clock, publisher, events),
       },
       {
         provide: CREDITS_TOKENS.BALANCE,
@@ -122,6 +142,7 @@ export class CreditsModule {
       exports: [
         CREDITS_TOKENS.REPOSITORY,
         CREDITS_TOKENS.GRANT,
+        CREDITS_TOKENS.REVOKE,
         CREDITS_TOKENS.BALANCE,
         CREDITS_TOKENS.HISTORY,
         JOB_REGISTRATION,

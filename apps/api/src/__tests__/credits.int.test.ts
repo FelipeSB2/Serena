@@ -81,6 +81,7 @@ function baseConfig() {
     appBaseUrl: 'http://front-teste.local',
     sandboxToolsEnabled: false,
     sandboxRepoPath: '',
+    purchasePendingExpiryDays: 7,
   };
 }
 

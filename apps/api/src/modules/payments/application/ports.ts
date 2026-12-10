@@ -30,6 +30,9 @@ export interface PaymentsRepository {
 
   findById(id: string): Promise<Payment | null>;
 
+  /** Pagamento da referência (ex.: cobrança da compra `reference_id`) — usado pelo job D-13. */
+  findByReference(referenceType: string, referenceId: string): Promise<Payment | null>;
+
   /**
    * UPDATE condicional PENDING→CONFIRMED (§7/M06): retorna o pagamento atualizado,
    * ou `null` se nenhuma linha mudou (já confirmado por outra chamada concorrente,

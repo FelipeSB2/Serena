@@ -52,6 +52,8 @@ const schema = z.object({
     .transform((v) => v === 'true'),
   // Caminho absoluto do checkout git usado pelas ferramentas do sandbox.
   SANDBOX_REPO_PATH: z.string().default(''),
+  // purchases (F2.3, D-13): dias até uma compra pendente de pagamento expirar.
+  PURCHASE_PENDING_EXPIRY_DAYS: z.coerce.number().int().min(1).max(90).default(7),
 });
 
 export interface AppConfig {
@@ -76,6 +78,7 @@ export interface AppConfig {
   fieldEncKey: string;
   sandboxToolsEnabled: boolean;
   sandboxRepoPath: string;
+  purchasePendingExpiryDays: number;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -108,5 +111,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     fieldEncKey: c.FIELD_ENC_KEY,
     sandboxToolsEnabled: c.SANDBOX_TOOLS_ENABLED,
     sandboxRepoPath: c.SANDBOX_REPO_PATH,
+    purchasePendingExpiryDays: c.PURCHASE_PENDING_EXPIRY_DAYS,
   };
 }

@@ -38,6 +38,7 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   appBaseUrl: 'http://front-teste.local',
   sandboxToolsEnabled: false,
   sandboxRepoPath: '',
+  purchasePendingExpiryDays: 7,
   ...over,
 });
 

@@ -231,4 +231,30 @@ export class PgCreditsRepository implements CreditsRepository {
       quantity: r.move_qty,
     }));
   }
+
+  async reverseAvailableOfPurchase(purchaseId: string, now: Date): Promise<ExpiredLotMove[]> {
+    // Mesma disciplina do expireDue: UPDATE condicional + snapshot da quantidade
+    // no CTE. REVERSE encolhe total e available juntos (conservação intacta);
+    // reserved/consumed/expired permanecem — D-04: nunca saldo negativo.
+    const res = await this.db.query<LotRow & { move_qty: number }>(
+      `WITH rev AS (
+         SELECT id, available AS move_qty FROM credits.credit_lots
+          WHERE purchase_id = $1 AND available > 0
+          ORDER BY created_at
+          FOR UPDATE SKIP LOCKED
+       )
+       UPDATE credits.credit_lots l
+          SET available = 0, total = l.total - r.move_qty, updated_at = $2
+         FROM rev r
+        WHERE l.id = r.id
+        RETURNING l.id, l.professional_id, l.patient_id, l.purchase_id, l.origin,
+                  l.total, l.available, l.reserved, l.consumed, l.expired,
+                  l.expires_at, l.created_at, l.updated_at, r.move_qty`,
+      [purchaseId, now],
+    );
+    return res.rows.map((r) => ({
+      lot: toLot(r),
+      quantity: r.move_qty,
+    }));
+  }
 }

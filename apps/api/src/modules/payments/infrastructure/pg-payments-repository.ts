@@ -115,6 +115,17 @@ export class PgPaymentsRepository implements PaymentsRepository {
     return res.rows[0] ? toDomain(res.rows[0]) : null;
   }
 
+  async findByReference(referenceType: string, referenceId: string): Promise<Payment | null> {
+    const res = await this.db.query<Row>(
+      `SELECT ${COLS} FROM payments.payments
+        WHERE reference_type = $1 AND reference_id = $2
+        ORDER BY kind, created_at
+        LIMIT 1`,
+      [referenceType, referenceId],
+    );
+    return res.rows[0] ? toDomain(res.rows[0]) : null;
+  }
+
   async confirmIfPending(
     id: string,
     professionalId: string,

@@ -40,6 +40,7 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   fieldEncKey: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
   sandboxToolsEnabled: false,
   sandboxRepoPath: '',
+  purchasePendingExpiryDays: 7,
   ...over,
 });
 

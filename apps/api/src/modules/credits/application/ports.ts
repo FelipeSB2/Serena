@@ -56,4 +56,12 @@ export interface CreditsRepository {
    * encontra linha). Retorna os lotes efetivamente vencidos NESTA execução.
    */
   expireDue(now: Date, batchSize: number): Promise<ExpiredLotMove[]>;
+
+  /**
+   * D-04 (estorno): revoga o saldo DISPONÍVEL dos lotes de uma compra.
+   * `available → 0` com `total -= move_qty` (conservação preservada); créditos
+   * reservados/consumidos/expirados NÃO são tocados — nunca saldo negativo.
+   * Retorna os lotes efetivamente revogados NESTA execução (idempotente).
+   */
+  reverseAvailableOfPurchase(purchaseId: string, now: Date): Promise<ExpiredLotMove[]>;
 }

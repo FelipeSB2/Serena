@@ -26,6 +26,8 @@ export { CREDITS_GRANTED, GrantRaceLostError, actorForPurchase } from './applica
 export type { CreditsGrantedPayload } from './application/grant-credits';
 export { CREDITS_EXPIRED } from './application/expire-due-lots';
 export type { CreditsExpiredPayload } from './application/expire-due-lots';
+export { CREDITS_REVOKED, RevokeCredits } from './application/revoke-credits';
+export type { CreditsRevokedPayload } from './application/revoke-credits';
 export { GrantCredits } from './application/grant-credits';
 export { GetBalance, GetHistory } from './application/get-balance';
 export { ManualAdjust } from './application/manual-adjust';

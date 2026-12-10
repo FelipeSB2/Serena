@@ -31,7 +31,7 @@ export function createKit() {
   async function reset(): Promise<void> {
     const { rows } = await pool.query<{ t: string }>(
       `SELECT format('%I.%I', schemaname, tablename) AS t FROM pg_tables
-        WHERE schemaname IN ('platform','notifications','identity','professionals','patients','catalog','payments','credits')
+        WHERE schemaname IN ('platform','notifications','identity','professionals','patients','catalog','payments','credits','purchases')
           AND tablename <> 'schema_migrations'`,
     );
     if (rows.length) await pool.query(`TRUNCATE ${rows.map((r) => r.t).join(', ')} CASCADE`);

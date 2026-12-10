@@ -75,6 +75,7 @@ async function start() {
         appBaseUrl: 'http://front-teste.local',
         sandboxToolsEnabled: false,
         sandboxRepoPath: '',
+        purchasePendingExpiryDays: 7,
       }),
     ],
   })
