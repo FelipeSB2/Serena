@@ -10,6 +10,8 @@ import { ProfessionalsModule } from './modules/professionals/public-api';
 import { PROFESSIONALS_TOKENS } from './modules/professionals/public-api';
 import { PgProfessionalsRepository } from './modules/professionals/public-api';
 import type { UserDirectory } from './modules/professionals/public-api';
+import { PatientsModule } from './modules/patients/public-api';
+import { PATIENTS_TOKENS } from './modules/patients/public-api';
 import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
@@ -62,6 +64,18 @@ function userDirectoryProvider(): Provider {
           return u ? { id: u.id, role: u.role, status: u.status } : null;
         },
       };
+    },
+  };
+}
+
+/** F1.5: e-mail da conta autenticada para o autocadastro de pacientes (D-F1.5-6). */
+function accountDirectoryProvider(): Provider {
+  return {
+    provide: PATIENTS_TOKENS.ACCOUNT_DIRECTORY,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database) => {
+      const repo: Pick<IdentityRepository, 'getContactEmail'> = new PgIdentityRepository(db);
+      return { getEmail: (userId: string) => repo.getContactEmail(userId) };
     },
   };
 }
@@ -165,6 +179,10 @@ export class AppModule {
         }),
         ProfessionalsModule.register({
           userDirectoryProvider: userDirectoryProvider(),
+        }),
+        PatientsModule.register({
+          fieldEncKey: config.fieldEncKey,
+          accountDirectoryProvider: accountDirectoryProvider(),
         }),
       ],
       providers,

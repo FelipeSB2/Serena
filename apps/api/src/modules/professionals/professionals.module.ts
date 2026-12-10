@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import type { DynamicModule, Provider } from '@nestjs/common';
 import { TOKENS } from '../shared-kernel/public-api';
 import type {
@@ -28,7 +28,12 @@ export interface ProfessionalsModuleOptions {
 /**
  * professionals (M02): o tenant do sistema. Depende de identity APENAS via portas
  * estruturais ligadas no composition root — nunca importa internals do módulo vizinho.
+ *
+ * GLOBAL (F1.5, D-F1.5-10): patients/catalog consomem o repositório e o GetProfessional
+ * no próprio contexto DI (precedente IdentityModule D-F1.4-13); o grafo de imports
+ * continua governado pelo depcruise (acesso só via public-api).
  */
+@Global()
 @Module({})
 export class ProfessionalsModule {
   static register(options: ProfessionalsModuleOptions = {}): DynamicModule {

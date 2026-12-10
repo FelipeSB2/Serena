@@ -20,6 +20,8 @@ export interface ProfessionalRepository {
   ): Promise<boolean>;
   findById(id: string): Promise<Professional | null>;
   findByUserId(userId: string): Promise<Professional | null>;
+  /** D-F1.5-11: ids dos tenants ATIVOS (autocadastro de paciente detecta ambiguidade). */
+  listActiveIds(): Promise<string[]>;
   /**
    * Edição otimista do perfil: retorna false se a `expectedVersion` não bate mais
    * (edição concorrente). `patch.timezone` quando presente dispara o evento de fuso.

@@ -1,18 +1,18 @@
 # Serena — Registro do Projeto (continuidade)
 
 > **Propósito:** este é o documento central de continuidade. Qualquer sessão nova começa aqui.
-> Última atualização: 2026-12-10 (sessão 4 — ciclo cron: F1.4 professionals) · Mantenedor: agente de continuidade
+> Última atualização: 2026-12-10 (sessão 4 — ciclo cron: F1.4 + F1.5) · Mantenedor: agente de continuidade
 > Documentos irmãos: [Plano de desenvolvimento](../../../upload/PsicoManager_Plano_de_Desenvolvimento.md) (fonte da verdade funcional) · `docs/adr/` (decisões estruturais) · `docs/plans/` (planos de ações complexas)
 
 ---
 
 ## 1. Estado atual (visão de alto nível)
 
-| Fase (plano §15)               | Estado                   | Observações                                                                                                                                                                             |
-| ------------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0 — Fundação**               | **Concluída e validada** | Walking skeleton cumpriu seu papel e foi removido na F1.1                                                                                                                               |
-| **1 — Identidade e cadastros** | **Em andamento**         | **F1.1 `identity`, F1.2 verificação de e-mail, F1.3 2FA TOTP e F1.4 `professionals` concluídas** (ver §2.2/§2.4); F1.5–F1.7 pendentes; `patients`, `catalog` e shells web não iniciados |
-| 2–6                            | Não iniciadas            | —                                                                                                                                                                                       |
+| Fase (plano §15)               | Estado                   | Observações                                                                                                                                              |
+| ------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0 — Fundação**               | **Concluída e validada** | Walking skeleton cumpriu seu papel e foi removido na F1.1                                                                                                |
+| **1 — Identidade e cadastros** | **Em andamento**         | **F1.1 `identity`, F1.2 e-mail, F1.3 2FA, F1.4 `professionals` e F1.5 `patients` concluídas**; F1.6–F1.7 pendentes; `catalog` e shells web não iniciados |
+| 2–6                            | Não iniciadas            | —                                                                                                                                                        |
 
 **Validação executada em 2026-12-10 (sessão 1, ambiente local, PostgreSQL 16 real):**
 `pnpm install` ok (após fix do `allowBuilds`) · `format:check`, `lint`, `typecheck`, `arch` ok · 80 testes passando (39 unit + 41 integração) · `build` ok · migrações aplicadas do zero e incremental · API sobe (`/healthz`, `/readyz`) · fluxo real de recuperação de senha validado ponta a ponta (endpoint → identity → DB → outbox → job → e-mail) · idempotência de API verificada no diagnóstico da Fase 0.
@@ -55,15 +55,16 @@ Conclusão do confronto código × doc: **a documentação representava fielment
 
 Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_reset_tokens`) e `0006` (`identity.email_verification_tokens`) · domínio (política de senha NIST 800-63B, bloqueio 5/10/15 → 15 min/1 h/24 h, tokens opacos 256 bits com SHA-256 no banco) · aplicação (`Register` — emite verificação de e-mail na mesma transação, `Login`, `SessionService` com rotação de refresh, `RequestPasswordReset`, `ResetPassword`, `ChangePassword`, `VerifyEmail`, `SendEmailVerification`; `AuthGuard`/`RequireRole`) · infra (repositório PG, hasher argon2id `@node-rs/argon2`) · interface (`POST /v1/auth/*` incl. `email/verify` e `email/verify/resend`, cookies `HttpOnly` `SameSite=Lax`) · eventos `UserRegistered.v1`, `PasswordResetRequested.v1` e `EmailVerificationRequested.v1`. Detalhes, contratos e achados técnicos: [docs/plans/2026-12-10-fase1-identity.md](plans/2026-12-10-fase1-identity.md) e [docs/plans/2026-12-10-fase1-email-verification.md](plans/2026-12-10-fase1-email-verification.md). Decisões: [ADR-0005](adr/0005-identity-sessoes-e-senha.md).
 
-### 2.3. Implementado nesta sessão 4 (F1.4 — `professionals`, M02)
+### 2.3. Implementado nesta sessão 4 (F1.4 `professionals` + F1.5 `patients`)
 
-Migrações `0008` (schema `professionals`) e `0009` (`must_change_password` + `initial_change_tokens`) · domínio (fuso IANA D-14, nome/registro/situação) · aplicação (`CreateProfessional`/`GetProfessional` + `assertProfessionalActive`/`UpdateOwnProfessional` com bloqueio otimista) · infra (repositório PG) · interface (`GET/PATCH /v1/professionals/me`) · **porta estrutural `TenantDirectory`** que preenche `Actor.professionalId` (P-07 fechado) · **seed idempotente** (`pnpm --filter @serena/api seed`, roda no `run-api.sh`) com senha inicial que **força troca no primeiro login** (`POST /v1/auth/password/initial-change`) · eventos `ProfessionalCreated.v1`/`ProfessionalTimezoneChanged.v1` no outbox. `IdentityModule` passou a `@Global` (AuthGuard consumido por todos os módulos de negócio). Detalhes e decisões: [docs/plans/2026-12-10-fase1-professionals.md](plans/2026-12-10-fase1-professionals.md).
+**F1.4 (M02)** — migrações `0008`/`0009`; domínio (fuso IANA D-14, nome/registro/situação); casos de uso (`CreateProfessional`/`GetProfessional` + `assertProfessionalActive`/`UpdateOwnProfessional` otimista); repositório PG; `GET/PATCH /v1/professionals/me`; **porta `TenantDirectory`** preenche `Actor.professionalId` (P-07 fechado); seed idempotente com **senha inicial forçando troca** (`POST /v1/auth/password/initial-change`); `IdentityModule @Global`. Detalhes: [plano F1.4](plans/2026-12-10-fase1-professionals.md).
+
+**F1.5 (M03)** — migração `0010` (schema `patients`, `UNIQUE (professional_id, lower(email))`); cadastro pela psicóloga (linha offline, `user_id` NULL) OU autocadastro no único tenant ativo (>1 ativo → 409) **com claim de linha offline** (D-F1.5-6); `GET /v1/patients` (busca por nome/e-mail), `GET/PATCH /v1/patients/:id`, `GET /v1/patients/me`, deactivate/reactivate (404 neutro anti-IDOR; sem exclusão física); **CPF cifrado por campo** (AES-256-GCM, `FIELD_ENC_KEY`) **com índice cego** (HMAC-SHA256 normalizado) — API só devolve máscara; eventos `PatientRegistered/Deactivated/Reactivated.v1` sem PII; `ProfessionalsModule @Global`. `InvitePatient` fica para a F1.7 (template de convite). Detalhes e decisões: [plano F1.5](plans/2026-12-10-fase1-patients.md).
 
 ### 2.4. Não iniciado (dependências em ordem)
 
-1. `patients` (M03) — depende de identity + professionals (concluído).
-2. `catalog` (M04) — depende de professionals (concluído).
-3. `packages/contracts` e `packages/ui` + shells `web-patient`/`web-admin` (M15/M16).
+1. `catalog` (M04) — depende de professionals (concluído).
+2. `packages/contracts` e `packages/ui` + shells `web-patient`/`web-admin` (M15/M16).
 
 ## 3. Tarefas (kanban)
 
@@ -125,11 +126,16 @@ Migrações `0008` (schema `professionals`) e `0009` (`must_change_password` + `
 - [x] **Seed idempotente da profissional** (`pnpm --filter @serena/api seed`, também no `run-api.sh`): monta os componentes reais do shared-kernel e chama os use cases do módulo (zero duplicação); senha inicial gerada, impressa UMA vez no stdout e com **troca obrigatória no primeiro login** — `identity.users.must_change_password` + `POST /v1/auth/password/initial-change` (token opaco, uso único, TTL 15 min, hash no banco; nenhuma sessão antes da troca; ordem senha→troca→2FA, D-F1.4-7).
 - [x] Testes: **169 no total** (9 unitários de domínio + 12 de integração: seed idempotente, evento no outbox, forced change completo, autorização 401/403, `Actor.professionalId`, PATCH/fuso/evento/409, isolamento de tenant); `kit.reset` trunca `professionals`; migrações no banco dev; pipeline completo verde; smoke real na 3000 com auditoria de não-exposição da senha inicial (logs/.env limpos).
 
+### Concluídas na sessão 4, ciclo 3 (F1.5 — patients M03)
+
+- [x] **F1.5 — módulo `patients` (M03)**: migração `0010`; cadastro pela psicóloga (linha offline) OU autocadastro no único tenant ativo com **claim de linha offline** (D-F1.5-6); busca/listagem por tenant (`GET /v1/patients?q=`, `total`), `GET/PATCH /v1/patients/:id` com 404 neutro anti-IDOR (paciente A nunca vê B — teste crítico do M03), `GET /v1/patients/me`, `deactivate`/`reactivate` idempotentes com bloqueio otimista e **sem exclusão física**; **CPF cifrado por campo** (AES-256-GCM com `FIELD_ENC_KEY` dedicada) + **índice cego** (HMAC-SHA256, normalizado por dígitos) — o valor em claro não existe no banco (`bytea`) nem na API (só máscara `***.***.***-35`); eventos `PatientRegistered/Deactivated/Reactivated.v1` SEM PII; `ProfessionalsModule @Global` + `listActiveIds` (D-F1.5-10/11); `kit.reset` trunca `patients`; config/env/runbook do `FIELD_ENC_KEY` no `run-api.sh` — escopo e decisões em [`docs/plans/2026-12-10-fase1-patients.md`](plans/2026-12-10-fase1-patients.md).
+- [x] Testes: **286 no total** (93 unit + 193 int; +24 sobre a F1.4: CPF mod-11, FieldCipher round-trip/tamper/nonce/blind, duplicidade por tenant, mesmo e-mail em outro tenant OK, claim, vazamento 404 neutro, desativação preserva histórico, edição pelo dono, 401/403).
+- [x] Smoke real na 3000: psicóloga cria paciente com CPF (mascarado) → duplicidade 409 → busca → desativa/reativa → autocadastro com claim do mesmo patientId → `/me` vinculado — e auditoria: `cpf_enc` bytea 39B no banco, CPF completo zero ocorrências na API.
+
 ### Pendentes (ordenadas por prioridade/dependência)
 
 - [ ] **Push inicial para o GitHub privado** — via interface no preview (usuário cola URL + PAT; a chave não passa pelo chat). Repo vazio com **nome `serena`** + PAT fine-grained (Contents: write) — ver runbook.
-- [ ] **F1.5** — módulo `patients` (M03): tabela por tenant, `UNIQUE (professional_id, lower(email))`, autocadastro e gestão pela psicóloga, CPF cifrado por campo, sem exclusão física.
-- [ ] **F1.6** — módulo `catalog` (M04).
+- [ ] **F1.6** — módulo `catalog` (M04): `package_templates` com `version`, contratos imutáveis `PackageTerms` (snapshot), exemplos "Essencial"/"Completo" da spec, inativo não aparece ao paciente.
 - [ ] **F1.7** — `packages/contracts` (Zod + OpenAPI) e shells de `web-patient`/`web-admin`.
 - [ ] Dívidas menores: teste de migração incremental (hoje só "do zero" no global-setup; a F1.1 validou incremental manualmente no banco dev); rate limit por IP (hoje só por conta); limpeza/retenção de `outbox`/`processed_events` (Fase 6); `problem-details` traduz mensagens cruas de HttpException do Nest (menor); contador de último T do TOTP anti-replay de janela (Fase 6, se necessário).
 
@@ -151,6 +157,13 @@ Migrações `0008` (schema `professionals`) e `0009` (`must_change_password` + `
 | P-12 | **Recycle do sandbox (2º, 2026-12-10 ~05:30) reverteu a árvore de trabalho ao estado pré-renomeio**: diretório voltou a `psicomanager/` sem `.git` e sem `node_modules`; o diretório `serena/` (pós-rename, commit `0af8f2e`), `scripts/refresh-bundle.sh` e os dirs vazios do PGDATA desapareceram de novo | Alta      | **Recuperado sem perdas** via `download/serena.bundle` (histórico completo com o renomeio; árvore antiga era exatamente `fdd9b27`, nada único foi perdido); PGDATA recuperado com dirs internos recriados + WAL replay — bancos `serena`/`serena_test` e migrações intactos da sessão 3; `refresh-bundle.sh` recriado (agora com `HEAD` explícito no bundle) e `apps/api/.env` recriado. Lição: o bundle pós-marco é a linha de vida — atualizar a cada commit |
 
 ## 5. Registro de alterações (changelog de sessões)
+
+### 2026-12-10 — Sessão 4, ciclo 3 (F1.5 — patients M03)
+
+- **F1.5 implementada** (M03, spec §3 + §13.1): ver kanban §3 e [`docs/plans/2026-12-10-fase1-patients.md`](plans/2026-12-10-fase1-patients.md) para decisões (D-F1.5-1..12, incl. cifra por campo com índice cego e claim de autocadastro).
+- Testes: **286 no total** (93 unit + 193 int; +24 sobre a F1.4).
+- Validação: pipeline completo verde; migração `0010` no banco dev; smoke real na 3000 do fluxo completo (psicóloga cria → duplicidade 409 → busca → desativa/reativa → autocadastro claim → `/me` → 404 neutro cross-tenant) com auditoria de cifra (`cpf_enc` bytea, blind index 64 hex, CPF completo ausente da API e do banco).
+- Achados: `@Global` em ambos os módulos de domínio eliminou as armadilhas de contexto DI do Nest para F1.5+; `blindIndex` normaliza dígitos internamente para estabilidade por formatação.
 
 ### 2026-12-10 — Sessão 4, ciclo 2 (F1.4 — professionals M02)
 

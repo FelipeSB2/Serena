@@ -31,6 +31,11 @@ export class GetProfessional {
     return professional;
   }
 
+  /** D-F1.5-5/11: tenants ativos para o autocadastro do paciente detectar ambiguidade. */
+  listActiveProfessionalIds(): Promise<string[]> {
+    return this.repo.listActiveIds();
+  }
+
   /** Validação de status para uso administrativo futuro (sem endpoint HTTP nesta fase). */
   assertProfessionalStatus(status: string): ProfessionalStatus {
     return assertProfessionalStatus(status);

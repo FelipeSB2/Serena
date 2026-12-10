@@ -69,6 +69,13 @@ export class PgProfessionalsRepository implements ProfessionalRepository {
     return rows[0] ? toDomain(rows[0]) : null;
   }
 
+  async listActiveIds(): Promise<string[]> {
+    const { rows } = await this.db.query<{ id: string }>(
+      `SELECT id FROM professionals.professionals WHERE status = 'ACTIVE' ORDER BY created_at`,
+    );
+    return rows.map((r) => r.id);
+  }
+
   async updateProfile(
     id: string,
     expectedVersion: number,

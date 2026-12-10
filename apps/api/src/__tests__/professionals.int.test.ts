@@ -72,6 +72,7 @@ async function start() {
         totpChallengeTtlMin: 5,
         totpIssuer: 'Serena',
         initialChangeTtlMin: 15,
+        fieldEncKey: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=',
         appBaseUrl: 'http://front-teste.local',
         sandboxToolsEnabled: false,
         sandboxRepoPath: '',
