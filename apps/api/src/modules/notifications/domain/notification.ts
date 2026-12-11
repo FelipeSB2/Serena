@@ -63,6 +63,18 @@ const TEMPLATES: Record<string, Template> = {
       'Se você não criou esta conta, ignore este e-mail.\n' +
       'Por segurança, esta mensagem não contém nenhum dado clínico.',
   }),
+  // F1.5 (resto D-F1.5-12): convite ao paciente cadastrado offline pela psicóloga.
+  // Neutro: apenas o link de cadastro — nada de dados clínicos nem motivo do acompanhamento.
+  'patients.invite': (p) => ({
+    subject: 'Serena — convite para criar sua conta',
+    text:
+      'Sua psicóloga cadastrou você no Serena. Crie sua conta para acompanhar seus pacotes, ' +
+      'ver suas sessões e agendar horários pelo aplicativo.\n\n' +
+      `Crie sua conta em: ${String(p.link)}\n\n` +
+      'Importante: no cadastro, use EXATAMENTE este endereço de e-mail — é ele que conecta ' +
+      'a conta ao seu perfil de paciente.\n' +
+      'Por segurança, esta mensagem não contém nenhum dado clínico.',
+  }),
   // F2.4 — templates de pagamento/compra (plano Fase 2 §2.4; conteúdo neutro, sem dados clínicos).
   'purchases.payment-instructions': (p) => ({
     subject: 'Serena — como pagar seu pacote',

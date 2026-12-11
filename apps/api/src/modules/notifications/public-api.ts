@@ -21,6 +21,7 @@ export {
   PURCHASE_PENDING_EXPIRY_WARNING_EVENT,
 } from './application/on-purchase-pending-expiry-warning';
 export { OnPurchaseExpired, PURCHASE_EXPIRED_EVENT } from './application/on-purchase-expired';
+export { OnPatientRegistered, PATIENT_REGISTERED_EVENT } from './application/on-patient-registered';
 export { SendDueNotifications } from './application/send-due-notifications';
 export type { SendDueOptions } from './application/send-due-notifications';
 export { PgNotificationRepository } from './infrastructure/pg-notification-repository';

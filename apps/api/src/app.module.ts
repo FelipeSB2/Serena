@@ -27,7 +27,9 @@ import {
   OnPurchaseExpired,
   OnPurchasePendingExpiryWarning,
   OnPurchaseRequested,
+  OnPatientRegistered,
   PASSWORD_RESET_REQUESTED_EVENT,
+  PATIENT_REGISTERED_EVENT,
   PURCHASE_ACTIVATED_EVENT,
   PURCHASE_EXPIRED_EVENT,
   PURCHASE_PENDING_EXPIRY_WARNING_EVENT,
@@ -46,6 +48,8 @@ const PASSWORD_RESET_HANDLER = Symbol('PasswordResetHandlerRegistration');
 const EMAIL_VERIFICATION_HANDLER = Symbol('EmailVerificationHandlerRegistration');
 /** Registros dos consumidores de eventos de compra (F2.4 — e-mails de pagamento). */
 const PURCHASE_EMAIL_HANDLERS = Symbol('PurchaseEmailHandlersRegistration');
+/** Registro do consumidor de PatientRegistered.v1 (F1.5 resto D-F1.5-12 — convite). */
+const PATIENT_INVITE_HANDLER = Symbol('PatientInviteHandlerRegistration');
 
 /**
  * F1.4 (D-F1.4-5): adapters das portas estruturais identity ↔ professionals. Ambos são
@@ -209,6 +213,32 @@ export class AppModule {
           const onExpired = new OnPurchaseExpired(enqueue, patients);
           registry.register(PURCHASE_EXPIRED_EVENT, OnPurchaseExpired.HANDLER_NAME, (e) =>
             onExpired.handle(e),
+          );
+          return true;
+        },
+      },
+      {
+        // F1.5 (resto D-F1.5-12): linha offline criada pela psicóloga → convite por e-mail
+        // com o link da página de cadastro. A conexão conta↔perfil é pelo MESMO e-mail
+        // (claim D-F1.5-6); o texto do convite pede isso explicitamente.
+        provide: PATIENT_INVITE_HANDLER,
+        inject: [
+          TOKENS.EVENT_HANDLER_REGISTRY,
+          NOTIFICATION_TOKENS.ENQUEUE,
+          NOTIFICATION_TOKENS.PATIENT_DIRECTORY,
+        ],
+        useFactory: (
+          registry: EventHandlerRegistry,
+          enqueue: EnqueueNotification,
+          patients: { getPatientContactEmail(patientId: string): Promise<string | null> },
+        ) => {
+          const handler = new OnPatientRegistered(
+            enqueue,
+            patients,
+            () => `${config.appBaseUrl}/criar-conta`,
+          );
+          registry.register(PATIENT_REGISTERED_EVENT, OnPatientRegistered.HANDLER_NAME, (e) =>
+            handler.handle(e),
           );
           return true;
         },
