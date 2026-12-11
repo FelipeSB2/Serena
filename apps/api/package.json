@@ -9,6 +9,7 @@
     "build": "esbuild src/main.ts src/platform/cli/migrate.ts src/platform/cli/seed.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --entry-names=[name] --outdir=dist",
     "migrate": "tsx --env-file-if-exists=.env src/platform/cli/migrate.ts",
     "seed": "tsx --env-file-if-exists=.env src/platform/cli/seed.ts",
+    "export:openapi": "tsx src/platform/cli/export-openapi.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
@@ -16,6 +17,7 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs"
   },
   "dependencies": {
+    "@serena/contracts": "workspace:*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",

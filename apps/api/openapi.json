@@ -1,0 +1,4263 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Serena API",
+    "version": "1.2.0",
+    "description": "API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). Não descreve as rotas HTML (/ , /app, /admin) nem as ferramentas de sandbox (dev). Artefato gerado por `pnpm --filter @serena/api export:openapi` — o CI compara com o commitado."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Relativo à origem da API."
+    }
+  ],
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Conta, sessão, senha, e-mail e 2FA (F1.1–F1.3)."
+    },
+    {
+      "name": "professionals",
+      "description": "Perfil da psicóloga (F1.4)."
+    },
+    {
+      "name": "patients",
+      "description": "Cadastro de pacientes (F1.5)."
+    },
+    {
+      "name": "packages",
+      "description": "Catálogo de pacotes (F1.6)."
+    },
+    {
+      "name": "payments",
+      "description": "Pagamentos manuais (F2.1)."
+    },
+    {
+      "name": "purchases",
+      "description": "Compras com snapshot de termos (F2.3)."
+    },
+    {
+      "name": "credits",
+      "description": "Lotes e ledger append-only (F2.2)."
+    },
+    {
+      "name": "platform",
+      "description": "Saúde da API."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "serena_access",
+        "description": "Sessão opaca; serena_refresh rotaciona em /v1/auth/refresh."
+      }
+    },
+    "schemas": {
+      "ProblemDetails": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RegisterBody": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "LoginBody": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "LoginResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "PATIENT",
+                      "PROFESSIONAL"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "email",
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "user"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "twoFactorRequired": {
+                "type": "boolean",
+                "const": true
+              },
+              "challengeToken": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "twoFactorRequired",
+              "challengeToken"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "passwordChangeRequired": {
+                "type": "boolean",
+                "const": true
+              },
+              "changeToken": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "passwordChangeRequired",
+              "changeToken"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "SessionGranted": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "PATIENT",
+                  "PROFESSIONAL"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "email",
+              "role"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "MeResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "object",
+            "properties": {
+              "userId": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "userId",
+              "role"
+            ],
+            "additionalProperties": {}
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "PATIENT",
+                  "PROFESSIONAL"
+                ]
+              },
+              "emailVerifiedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "twoFactorEnabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "email",
+              "role",
+              "emailVerifiedAt",
+              "twoFactorEnabled"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "actor",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "TwoFaSetupResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "otpauthUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "otpauthUrl"
+        ],
+        "additionalProperties": false
+      },
+      "TwoFaActivateResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recoveryCodes"
+        ],
+        "additionalProperties": false
+      },
+      "ProfessionalResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "professional": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "userId": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "registryCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "timezone": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "userId",
+              "displayName",
+              "registryCode",
+              "timezone",
+              "status",
+              "version",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "professional"
+        ],
+        "additionalProperties": false
+      },
+      "PatientResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "patient": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "professionalId": {
+                "type": "string"
+              },
+              "userId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthDate": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "cpfMasked": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hasCpf": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "professionalId",
+              "userId",
+              "fullName",
+              "email",
+              "phone",
+              "birthDate",
+              "status",
+              "version",
+              "createdAt",
+              "updatedAt",
+              "cpfMasked",
+              "hasCpf"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "patient"
+        ],
+        "additionalProperties": false
+      },
+      "PatientListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "professionalId": {
+                  "type": "string"
+                },
+                "userId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "fullName": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "birthDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "cpfMasked": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasCpf": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "professionalId",
+                "userId",
+                "fullName",
+                "email",
+                "phone",
+                "birthDate",
+                "status",
+                "version",
+                "createdAt",
+                "updatedAt",
+                "cpfMasked",
+                "hasCpf"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "additionalProperties": false
+      },
+      "PatientCreated": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string"
+          },
+          "professionalId": {
+            "type": "string"
+          },
+          "claimed": {
+            "type": "boolean"
+          },
+          "cpfMasked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "patientId",
+          "professionalId",
+          "claimed",
+          "cpfMasked"
+        ],
+        "additionalProperties": false
+      },
+      "PackageListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "professionalId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "sessions": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sessionDurationMin": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "totalPriceCents": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "validityDays": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "professionalId",
+                "name",
+                "description",
+                "sessions",
+                "sessionDurationMin",
+                "totalPriceCents",
+                "validityDays",
+                "status",
+                "version",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "CreateTemplateBody": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sessionDurationMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "totalPriceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "validityDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "name",
+          "sessions",
+          "sessionDurationMin",
+          "totalPriceCents",
+          "validityDays"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseTermsSnapshot": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string"
+          },
+          "templateVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sessionDurationMin": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "totalPriceCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "validityDays": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "issuedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "templateId",
+          "templateVersion",
+          "name",
+          "sessions",
+          "sessionDurationMin",
+          "totalPriceCents",
+          "validityDays",
+          "issuedAt"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "patientId": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "amountCents": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "CONFIRMED",
+                    "REJECTED",
+                    "CANCELLED",
+                    "REFUNDED"
+                  ]
+                },
+                "instructions": {
+                  "type": "string"
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "confirmedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rejectedReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "refundedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "patientId",
+                "reference",
+                "kind",
+                "amountCents",
+                "currency",
+                "method",
+                "status",
+                "instructions",
+                "requestedAt",
+                "confirmedAt",
+                "rejectedReason",
+                "refundedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentActionResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "payment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "patientId": {
+                "type": "string"
+              },
+              "reference": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "kind": {
+                "type": "string"
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "CONFIRMED",
+                  "REJECTED",
+                  "CANCELLED",
+                  "REFUNDED"
+                ]
+              },
+              "instructions": {
+                "type": "string"
+              },
+              "requestedAt": {
+                "type": "string"
+              },
+              "confirmedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rejectedReason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "refundedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "patientId",
+              "reference",
+              "kind",
+              "amountCents",
+              "currency",
+              "method",
+              "status",
+              "instructions",
+              "requestedAt",
+              "confirmedAt",
+              "rejectedReason",
+              "refundedAt"
+            ],
+            "additionalProperties": false
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "payment",
+          "changed"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "patientId": {
+                  "type": "string"
+                },
+                "templateId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING_PAYMENT",
+                    "ACTIVE",
+                    "EXHAUSTED",
+                    "EXPIRED",
+                    "CANCELLED",
+                    "REJECTED",
+                    "REFUNDED"
+                  ]
+                },
+                "terms": {
+                  "type": "object",
+                  "properties": {
+                    "templateId": {
+                      "type": "string"
+                    },
+                    "templateVersion": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sessions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sessionDurationMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "totalPriceCents": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "validityDays": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "issuedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "templateId",
+                    "templateVersion",
+                    "name",
+                    "sessions",
+                    "sessionDurationMin",
+                    "totalPriceCents",
+                    "validityDays",
+                    "issuedAt"
+                  ],
+                  "additionalProperties": false
+                },
+                "termsAcceptedAt": {
+                  "type": "string"
+                },
+                "activatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expiresAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "patientId",
+                "templateId",
+                "status",
+                "terms",
+                "termsAcceptedAt",
+                "activatedAt",
+                "expiresAt",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseCreated": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "purchase": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "patientId": {
+                "type": "string"
+              },
+              "templateId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING_PAYMENT",
+                  "ACTIVE",
+                  "EXHAUSTED",
+                  "EXPIRED",
+                  "CANCELLED",
+                  "REJECTED",
+                  "REFUNDED"
+                ]
+              },
+              "terms": {
+                "type": "object",
+                "properties": {
+                  "templateId": {
+                    "type": "string"
+                  },
+                  "templateVersion": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "sessions": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "sessionDurationMin": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "totalPriceCents": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "validityDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "issuedAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "templateId",
+                  "templateVersion",
+                  "name",
+                  "sessions",
+                  "sessionDurationMin",
+                  "totalPriceCents",
+                  "validityDays",
+                  "issuedAt"
+                ],
+                "additionalProperties": false
+              },
+              "termsAcceptedAt": {
+                "type": "string"
+              },
+              "activatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "patientId",
+              "templateId",
+              "status",
+              "terms",
+              "termsAcceptedAt",
+              "activatedAt",
+              "expiresAt",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "currency": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "amountCents",
+              "currency",
+              "instructions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "purchase",
+          "payment"
+        ],
+        "additionalProperties": false
+      },
+      "CreditBalanceResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "object",
+            "properties": {
+              "patientId": {
+                "type": "string"
+              },
+              "available": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "reserved": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "consumed": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "expired": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "patientId",
+              "available",
+              "reserved",
+              "consumed",
+              "expired"
+            ],
+            "additionalProperties": false
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "PURCHASE",
+                    "GRACE_RETURN",
+                    "BONUS",
+                    "ADJUSTMENT"
+                  ]
+                },
+                "purchaseId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "available": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "expiresAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "origin",
+                "purchaseId",
+                "total",
+                "available",
+                "expiresAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "balance",
+          "lots"
+        ],
+        "additionalProperties": false
+      },
+      "RefreshResponse": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "role"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "OkResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "ForgotBody": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "ResetBody": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "additionalProperties": false
+      },
+      "InitialChangeBody": {
+        "type": "object",
+        "properties": {
+          "changeToken": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "changeToken",
+          "newPassword"
+        ],
+        "additionalProperties": false
+      },
+      "ChangeBody": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "additionalProperties": false
+      },
+      "VerifyEmailBody": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "ResendVerificationBody": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "TwoFaActivateBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "TwoFaChallengeBody": {
+        "type": "object",
+        "properties": {
+          "challengeToken": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challengeToken",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "TwoFaDisableBody": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "RecoveryCodesBody": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "RecoveryCodesResponse": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recoveryCodes"
+        ],
+        "additionalProperties": false
+      },
+      "PatchProfessionalBody": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "registryCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "CreatePatientBody": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cpf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "fullName"
+        ],
+        "additionalProperties": false
+      },
+      "UpdatePatientBody": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cpf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "PatchTemplateBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sessionDurationMin": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "totalPriceCents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "validityDays": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "TemplateStatusBody": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "CreateTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/PurchaseTermsSnapshot"
+          }
+        },
+        "required": [
+          "templateId",
+          "terms"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateTemplateResponse": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "$ref": "#/components/schemas/PurchaseTermsSnapshot"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "additionalProperties": false
+      },
+      "TermsResponse": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "$ref": "#/components/schemas/PurchaseTermsSnapshot"
+          }
+        },
+        "required": [
+          "terms"
+        ],
+        "additionalProperties": false
+      },
+      "RejectPaymentBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentDetailResponse": {
+        "type": "object",
+        "properties": {
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          }
+        },
+        "required": [
+          "payment"
+        ],
+        "additionalProperties": false
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "kind": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "REJECTED",
+              "CANCELLED",
+              "REFUNDED"
+            ]
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejectedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refundedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "patientId",
+          "reference",
+          "kind",
+          "amountCents",
+          "currency",
+          "method",
+          "status",
+          "instructions",
+          "requestedAt",
+          "confirmedAt",
+          "rejectedReason",
+          "refundedAt"
+        ],
+        "additionalProperties": false
+      },
+      "RequestPurchaseBody": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "acceptedTemplateVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "templateId",
+          "acceptedTemplateVersion"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseDetailResponse": {
+        "type": "object",
+        "properties": {
+          "purchase": {
+            "$ref": "#/components/schemas/Purchase"
+          }
+        },
+        "required": [
+          "purchase"
+        ],
+        "additionalProperties": false
+      },
+      "Purchase": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "ACTIVE",
+              "EXHAUSTED",
+              "EXPIRED",
+              "CANCELLED",
+              "REJECTED",
+              "REFUNDED"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/PurchaseTermsSnapshot"
+          },
+          "termsAcceptedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activatedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "patientId",
+          "templateId",
+          "status",
+          "terms",
+          "termsAcceptedAt",
+          "activatedAt",
+          "expiresAt",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "CreditLotView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "PURCHASE",
+              "GRACE_RETURN",
+              "BONUS",
+              "ADJUSTMENT"
+            ]
+          },
+          "purchaseId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "integer"
+          },
+          "available": {
+            "type": "integer"
+          },
+          "reserved": {
+            "type": "integer"
+          },
+          "consumed": {
+            "type": "integer"
+          },
+          "expired": {
+            "type": "integer"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "purchaseId",
+          "total",
+          "available",
+          "reserved",
+          "consumed",
+          "expired",
+          "expiresAt",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "CreditBalanceFullResponse": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "object",
+            "properties": {
+              "patientId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "available": {
+                "type": "integer"
+              },
+              "reserved": {
+                "type": "integer"
+              },
+              "consumed": {
+                "type": "integer"
+              },
+              "expired": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "patientId",
+              "available",
+              "reserved",
+              "consumed",
+              "expired"
+            ],
+            "additionalProperties": false
+          },
+          "lots": {
+            "$ref": "#/components/schemas/CreditLotView"
+          }
+        },
+        "required": [
+          "balance",
+          "lots"
+        ],
+        "additionalProperties": false
+      },
+      "LedgerEntryView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "GRANT",
+              "RESERVE",
+              "CONSUME",
+              "RELEASE",
+              "EXPIRE",
+              "REVERSE",
+              "ADJUST"
+            ]
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "appointmentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "lotId",
+          "operation",
+          "quantity",
+          "reason",
+          "actor",
+          "appointmentId"
+        ],
+        "additionalProperties": false
+      },
+      "LedgerHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntryView"
+            }
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "GRANT",
+                "RESERVE",
+                "CONSUME",
+                "RELEASE",
+                "EXPIRE",
+                "REVERSE",
+                "ADJUST"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items",
+          "operations"
+        ],
+        "additionalProperties": false
+      },
+      "ManualAdjustBody": {
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "patientId",
+          "quantity",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "ManualAdjustResponse": {
+        "type": "object",
+        "properties": {
+          "lot": {
+            "$ref": "#/components/schemas/CreditLotView"
+          }
+        },
+        "required": [
+          "lot"
+        ],
+        "additionalProperties": false
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "ReadyResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Liveness da API.",
+        "description": "Público.",
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "platform"
+        ],
+        "summary": "Readiness (banco acessível).",
+        "description": "Público.",
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          }
+        }
+      }
+    },
+    "/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Cria a conta e concede a sessão (cookies).",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "409": {
+            "description": "E-mail já registrado (EMAIL_TAKEN)."
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Autentica; três desfechos: sessão, 2FA pendente ou troca de senha obrigatória.",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Credenciais inválidas."
+          },
+          "423": {
+            "description": "Conta bloqueada (tentativas)."
+          }
+        }
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Rotaciona a sessão pelo cookie serena_refresh.",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Refresh ausente/expirado."
+          }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoga a sessão e limpa os cookies.",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/auth/password/forgot": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Solicita e-mail de redefinição (resposta neutra).",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          }
+        }
+      }
+    },
+    "/v1/auth/password/reset": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Define nova senha com o token do e-mail.",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "404": {
+            "description": "Token inválido."
+          },
+          "410": {
+            "description": "Token expirado."
+          }
+        }
+      }
+    },
+    "/v1/auth/password/initial-change": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Troca obrigatória da senha inicial (seed/convite); concede a sessão.",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitialChangeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionGranted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "404": {
+            "description": "Token inválido."
+          },
+          "410": {
+            "description": "Token expirado."
+          }
+        }
+      }
+    },
+    "/v1/auth/password/change": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Troca de senha da sessão autenticada.",
+        "description": "Requer sessão de qualquer usuário autenticado.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Senha atual incorreta (UNAUTHORIZED)."
+          }
+        }
+      }
+    },
+    "/v1/auth/email/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Confirma o e-mail com o token do e-mail (uso único, 24 h).",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "404": {
+            "description": "Token inválido."
+          },
+          "410": {
+            "description": "Token expirado."
+          }
+        }
+      }
+    },
+    "/v1/auth/email/verify/resend": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Reenvia o e-mail de verificação (cooldown 2 min).",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "429": {
+            "description": "Cooldown de reenvio ativo."
+          }
+        }
+      }
+    },
+    "/v1/auth/2fa/setup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Gera o secret TOTP (segundo fator) — não ativa sozinho.",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFaSetupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/auth/2fa/activate": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Ativa o 2FA confirmando um código; devolve os códigos de recuperação (uma vez).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFaActivateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFaActivateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/auth/2fa/challenge": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Etapa 2 do login com 2FA: challengeToken + código TOTP/recuperação.",
+        "description": "Público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFaChallengeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionGranted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Código/challenge inválido."
+          }
+        }
+      }
+    },
+    "/v1/auth/2fa/disable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Desativa o 2FA (senha + código atual).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFaDisableBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/auth/2fa/recovery-codes": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Regenera os códigos de recuperação (senha exigida).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryCodesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Ator + perfil do usuário autenticado.",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/professionals/me": {
+      "get": {
+        "tags": [
+          "professionals"
+        ],
+        "summary": "Perfil da profissional.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfessionalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "professionals"
+        ],
+        "summary": "Atualiza o perfil (otimista por expectedVersion).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchProfessionalBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfessionalResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Versão conflitante (VERSION_CONFLICT)."
+          }
+        }
+      }
+    },
+    "/v1/patients": {
+      "post": {
+        "tags": [
+          "patients"
+        ],
+        "summary": "Cadastra paciente: autocadastro (PATIENT) ou linha offline (PROFESSIONAL).",
+        "description": "Requer sessão de paciente (autocadastro) ou profissional (offline).",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePatientBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "E-mail já cadastrado no tenant (PATIENT_EMAIL_TAKEN) ou sem profissional ativo único."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "patients"
+        ],
+        "summary": "Lista pacientes do tenant (busca, situação, paginação).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Busca por nome/e-mail (máx. 120).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Situação do cadastro.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "INACTIVE"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Itens por página (1–100).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Deslocamento (>=0).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/patients/me": {
+      "get": {
+        "tags": [
+          "patients"
+        ],
+        "summary": "Cadastro de paciente do usuário autenticado (mais recente).",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Cadastro não encontrado (PATIENT_NOT_FOUND)."
+          }
+        }
+      }
+    },
+    "/v1/patients/me/purchases": {
+      "post": {
+        "tags": [
+          "purchases"
+        ],
+        "summary": "Pede o pacote: aceite dos termos → compra PENDING_PAYMENT + pagamento PENDING.",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestPurchaseBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Modelo inativo/inexistente (TEMPLATE_NOT_FOUND) ou sem cadastro."
+          },
+          "409": {
+            "description": "Termos mudaram desde o aceite (TERMS_CHANGED)."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "purchases"
+        ],
+        "summary": "Histórico de compras do paciente autenticado.",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Cadastro de paciente não encontrado."
+          }
+        }
+      }
+    },
+    "/v1/patients/{id}": {
+      "get": {
+        "tags": [
+          "patients"
+        ],
+        "summary": "Detalhe do paciente (dono ou profissional do mesmo tenant; 404 neutro anti-IDOR).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Paciente não encontrado (neutro)."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "patients"
+        ],
+        "summary": "Atualiza dados do paciente (otimista por expectedVersion).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePatientBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Paciente não encontrado (neutro)."
+          },
+          "409": {
+            "description": "Versão conflitante (VERSION_CONFLICT)."
+          }
+        }
+      }
+    },
+    "/v1/patients/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "patients"
+        ],
+        "summary": "Inativa o cadastro do paciente.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Paciente não encontrado (neutro)."
+          }
+        }
+      }
+    },
+    "/v1/patients/{id}/reactivate": {
+      "post": {
+        "tags": [
+          "patients"
+        ],
+        "summary": "Reativa o cadastro do paciente.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Paciente não encontrado (neutro)."
+          }
+        }
+      }
+    },
+    "/v1/packages": {
+      "post": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Cria modelo de pacote (versão 1).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTemplateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Modelos do tenant: profissional vê todos; paciente vê apenas os ativos.",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/packages/{id}/terms": {
+      "get": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Snapshot imutável dos termos (o que o paciente aceita ao comprar).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Modelo não encontrado (paciente: só ativos)."
+          }
+        }
+      }
+    },
+    "/v1/packages/{id}": {
+      "patch": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Edita o modelo (nova versão; compras antigas guardam o snapshot).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchTemplateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Modelo não encontrado (neutro)."
+          },
+          "409": {
+            "description": "Versão conflitante (VERSION_CONFLICT)."
+          }
+        }
+      }
+    },
+    "/v1/packages/{id}/activate": {
+      "post": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Ativa o modelo (aparece para os pacientes).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateStatusBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Já ativo (no-op idempotente) ou versão conflitante."
+          }
+        }
+      }
+    },
+    "/v1/packages/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "packages"
+        ],
+        "summary": "Inativa o modelo (some das compras novas).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateStatusBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Já inativo (no-op idempotente) ou versão conflitante."
+          }
+        }
+      }
+    },
+    "/v1/payments": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Pagamentos do tenant (filtro por situação e paciente).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Situação do pagamento.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "CONFIRMED",
+                "REJECTED",
+                "CANCELLED",
+                "REFUNDED"
+              ]
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "query",
+            "required": false,
+            "description": "Restringe ao paciente.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/payments/{id}": {
+      "get": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Detalhe do pagamento (404 neutro anti-IDOR).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Pagamento não encontrado (neutro)."
+          }
+        }
+      }
+    },
+    "/v1/payments/{id}/confirm": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Confirma o recebimento; changed=false se já estava confirmado (no-op).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Estado não permite (ex.: já estornado)."
+          }
+        }
+      }
+    },
+    "/v1/payments/{id}/reject": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Rejeita com motivo.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPaymentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Estado não permite."
+          }
+        }
+      }
+    },
+    "/v1/payments/{id}/cancel": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Desistência (paciente/profissional) antes do recebimento.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Estado não permite."
+          }
+        }
+      }
+    },
+    "/v1/payments/{id}/refund": {
+      "post": {
+        "tags": [
+          "payments"
+        ],
+        "summary": "Estorna o confirmado (credita de volta apenas o disponível — D-04).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Estado não permite."
+          }
+        }
+      }
+    },
+    "/v1/purchases": {
+      "get": {
+        "tags": [
+          "purchases"
+        ],
+        "summary": "Funil de compras do tenant (filtro por situação e paciente).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Situação da compra.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING_PAYMENT",
+                "ACTIVE",
+                "EXHAUSTED",
+                "EXPIRED",
+                "CANCELLED",
+                "REJECTED",
+                "REFUNDED"
+              ]
+            }
+          },
+          {
+            "name": "patientId",
+            "in": "query",
+            "required": false,
+            "description": "Restringe ao paciente.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/purchases/{id}": {
+      "get": {
+        "tags": [
+          "purchases"
+        ],
+        "summary": "Detalhe da compra (404 neutro anti-IDOR).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Compra não encontrada (neutro)."
+          }
+        }
+      }
+    },
+    "/v1/credits/me": {
+      "get": {
+        "tags": [
+          "credits"
+        ],
+        "summary": "Saldo e lotes de créditos do paciente autenticado.",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditBalanceFullResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Cadastro de paciente não encontrado."
+          }
+        }
+      }
+    },
+    "/v1/credits/me/history": {
+      "get": {
+        "tags": [
+          "credits"
+        ],
+        "summary": "Ledger append-only do paciente (entrada por entrada).",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Entradas retornadas (1–200).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Cadastro de paciente não encontrado."
+          }
+        }
+      }
+    },
+    "/v1/credits/manual-adjust": {
+      "post": {
+        "tags": [
+          "credits"
+        ],
+        "summary": "Ajuste manual (aditivo) de créditos — lote com validade opcional.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualAdjustBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualAdjustResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Paciente não encontrado (neutro)."
+          }
+        }
+      }
+    }
+  }
+}

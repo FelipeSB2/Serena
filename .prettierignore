@@ -5,3 +5,6 @@ pnpm-lock.yaml
 *.sql
 test-results
 playwright-report
+# Artefato gerado (pnpm --filter @serena/api export:openapi) — não reformatar:
+# a formatação é determinística do gerador e o CI compara byte a byte.
+apps/api/openapi.json

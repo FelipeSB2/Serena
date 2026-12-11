@@ -33,6 +33,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      # 1.5. Export OpenAPI: o artefato commitado tem que bater com o gerado dos contracts
+      - run: pnpm openapi:check
       # 2. Testes unitários e de propriedades
       - run: pnpm test:unit
       # 3. Arquitetura (fronteiras de módulo) — também coberta por testes negativos em test:unit

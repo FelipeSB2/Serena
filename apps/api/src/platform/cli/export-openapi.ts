@@ -1,0 +1,965 @@
+/**
+ * Exporta a especificação OpenAPI 3.1 da Serena.
+ *
+ * Fontes da verdade:
+ *  - `components.schemas` derivado dos contratos Zod (`@serena/contracts`) via
+ *    `z.toJSONSchema` (Zod 4) — o mesmo espelho que as SPAs usam para validar;
+ *  - `paths` escrito à mão espelhando os controllers de cada módulo (camada interface).
+ *
+ * O artefato `apps/api/openapi.json` é COMMITADO; o pipeline/CI regeneram e comparam
+ * (`git diff --exit-code`) — qualquer mudança de contrato sem commit consciente falha.
+ * Não descreve as rotas de plataforma HTML (`/`, `/app`, `/admin`) nem as ferramentas
+ * de sandbox (`/sandbox/github/*`, flag de dev).
+ */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import {
+  createTemplateBodySchema,
+  creditBalanceResponseSchema,
+  loginBodySchema,
+  loginResponseSchema,
+  meResponseSchema,
+  packageListResponseSchema,
+  patientCreatedSchema,
+  patientListResponseSchema,
+  patientResponseSchema,
+  paymentActionResponseSchema,
+  paymentListResponseSchema,
+  problemDetailsSchema,
+  professionalResponseSchema,
+  purchaseCreatedSchema,
+  purchaseListResponseSchema,
+  purchaseTermsSnapshotSchema,
+  registerBodySchema,
+  sessionGrantedSchema,
+  twoFaActivateResponseSchema,
+  twoFaSetupResponseSchema,
+} from '@serena/contracts';
+
+type Schema = Record<string, unknown>;
+
+/** Zod → JSON Schema (draft 2020-12) — mesmo target do documento OpenAPI 3.1. */
+const json = (s: z.ZodType): Schema => z.toJSONSchema(s, { target: 'draft-2020-12' }) as Schema;
+const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
+
+const PAYMENT_STATUSES = ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'REFUNDED'] as const;
+const PURCHASE_STATUSES = [
+  'PENDING_PAYMENT',
+  'ACTIVE',
+  'EXHAUSTED',
+  'EXPIRED',
+  'CANCELLED',
+  'REJECTED',
+  'REFUNDED',
+] as const;
+const LEDGER_OPERATIONS = [
+  'GRANT',
+  'RESERVE',
+  'CONSUME',
+  'RELEASE',
+  'EXPIRE',
+  'REVERSE',
+  'ADJUST',
+] as const;
+
+const UUID = { type: 'string', format: 'uuid' } as const;
+const STR = { type: 'string' } as const;
+const INT = { type: 'integer' } as const;
+
+/** Objeto JSON Schema no mesmo estilo que o `z.toJSONSchema` emite ( fechado). */
+const obj = (properties: Record<string, Schema>, required: string[]): Schema => ({
+  type: 'object',
+  properties,
+  required,
+  additionalProperties: false,
+});
+
+const ARR = (items: Schema): Schema => ({ type: 'array', items });
+const NULLABLE = (inner: string): Schema => ({ anyOf: [{ type: inner }, { type: 'null' }] });
+const ENUM = (...values: string[]): Schema => ({ type: 'string', enum: values });
+
+// ---------------------------------------------------------------------------
+// components.schemas — derivados dos contratos (Zod) + shapes só da API
+// ---------------------------------------------------------------------------
+const schemas: Record<string, Schema> = {
+  // --- de @serena/contracts (Zod → JSON Schema) ---
+  ProblemDetails: json(problemDetailsSchema),
+  RegisterBody: json(registerBodySchema),
+  LoginBody: json(loginBodySchema),
+  LoginResponse: json(loginResponseSchema),
+  SessionGranted: json(sessionGrantedSchema),
+  MeResponse: json(meResponseSchema),
+  TwoFaSetupResponse: json(twoFaSetupResponseSchema),
+  TwoFaActivateResponse: json(twoFaActivateResponseSchema),
+  ProfessionalResponse: json(professionalResponseSchema),
+  PatientResponse: json(patientResponseSchema),
+  PatientListResponse: json(patientListResponseSchema),
+  PatientCreated: json(patientCreatedSchema),
+  PackageListResponse: json(packageListResponseSchema),
+  CreateTemplateBody: json(createTemplateBodySchema),
+  PurchaseTermsSnapshot: json(purchaseTermsSnapshotSchema),
+  PaymentListResponse: json(paymentListResponseSchema),
+  PaymentActionResponse: json(paymentActionResponseSchema),
+  PurchaseListResponse: json(purchaseListResponseSchema),
+  PurchaseCreated: json(purchaseCreatedSchema),
+  CreditBalanceResponse: json(creditBalanceResponseSchema),
+
+  // --- auth (só da API — não aparecem nas SPAs) ---
+  RefreshResponse: obj({ user: obj({ id: STR, role: STR }, ['id', 'role']) }, ['user']),
+  OkResponse: obj({ status: ENUM('ok') }, ['status']),
+  ForgotBody: obj({ email: { type: 'string', format: 'email' } }, ['email']),
+  ResetBody: obj({ token: STR, newPassword: STR }, ['token', 'newPassword']),
+  InitialChangeBody: obj({ changeToken: STR, newPassword: STR }, ['changeToken', 'newPassword']),
+  ChangeBody: obj({ currentPassword: STR, newPassword: STR }, ['currentPassword', 'newPassword']),
+  VerifyEmailBody: obj({ token: STR }, ['token']),
+  ResendVerificationBody: obj({ email: { type: 'string', format: 'email' } }, ['email']),
+  TwoFaActivateBody: obj({ code: STR }, ['code']),
+  TwoFaChallengeBody: obj({ challengeToken: STR, code: STR }, ['challengeToken', 'code']),
+  TwoFaDisableBody: obj({ password: STR, code: STR }, ['password', 'code']),
+  RecoveryCodesBody: obj({ password: STR }, ['password']),
+  RecoveryCodesResponse: obj({ recoveryCodes: ARR(STR) }, ['recoveryCodes']),
+
+  // --- professionals ---
+  PatchProfessionalBody: obj(
+    {
+      displayName: STR,
+      registryCode: NULLABLE('string'),
+      timezone: STR,
+      expectedVersion: { type: 'integer', minimum: 1 },
+    },
+    [],
+  ),
+
+  // --- patients ---
+  CreatePatientBody: obj(
+    {
+      fullName: { ...STR, minLength: 1, maxLength: 200 },
+      email: { type: 'string', format: 'email' },
+      phone: NULLABLE('string'),
+      cpf: NULLABLE('string'),
+      birthDate: NULLABLE('string'),
+    },
+    ['fullName'],
+  ),
+  UpdatePatientBody: obj(
+    {
+      fullName: { ...STR, minLength: 1, maxLength: 200 },
+      phone: NULLABLE('string'),
+      birthDate: NULLABLE('string'),
+      cpf: NULLABLE('string'),
+      expectedVersion: { type: 'integer', minimum: 1 },
+    },
+    [],
+  ),
+
+  // --- catalog ---
+  PatchTemplateBody: obj(
+    {
+      name: { ...STR, minLength: 1, maxLength: 80 },
+      description: { ...STR, maxLength: 500 },
+      sessions: { type: 'integer', minimum: 1 },
+      sessionDurationMin: { type: 'integer', minimum: 1 },
+      totalPriceCents: { type: 'integer', minimum: 0 },
+      validityDays: { type: 'integer', minimum: 1 },
+      expectedVersion: { type: 'integer', minimum: 1 },
+    },
+    [],
+  ),
+  TemplateStatusBody: obj({ expectedVersion: { type: 'integer', minimum: 1 } }, []),
+  CreateTemplateResponse: obj({ templateId: UUID, terms: ref('PurchaseTermsSnapshot') }, [
+    'templateId',
+    'terms',
+  ]),
+  UpdateTemplateResponse: obj({ template: ref('PurchaseTermsSnapshot') }, ['template']),
+  TermsResponse: obj({ terms: ref('PurchaseTermsSnapshot') }, ['terms']),
+
+  // --- payments ---
+  RejectPaymentBody: obj({ reason: { ...STR, minLength: 3, maxLength: 200 } }, ['reason']),
+  PaymentDetailResponse: obj({ payment: ref('Payment') }, ['payment']),
+  Payment: {
+    type: 'object',
+    properties: {
+      id: UUID,
+      patientId: UUID,
+      reference: obj({ type: STR, id: STR }, ['type', 'id']),
+      kind: STR,
+      amountCents: INT,
+      currency: STR,
+      method: STR,
+      status: ENUM(...PAYMENT_STATUSES),
+      instructions: STR,
+      requestedAt: { type: 'string', format: 'date-time' },
+      confirmedAt: NULLABLE('string'),
+      rejectedReason: NULLABLE('string'),
+      refundedAt: NULLABLE('string'),
+    },
+    required: [
+      'id',
+      'patientId',
+      'reference',
+      'kind',
+      'amountCents',
+      'currency',
+      'method',
+      'status',
+      'instructions',
+      'requestedAt',
+      'confirmedAt',
+      'rejectedReason',
+      'refundedAt',
+    ],
+    additionalProperties: false,
+  },
+
+  // --- purchases ---
+  RequestPurchaseBody: obj(
+    { templateId: UUID, acceptedTemplateVersion: { type: 'integer', minimum: 1 } },
+    ['templateId', 'acceptedTemplateVersion'],
+  ),
+  PurchaseDetailResponse: obj({ purchase: ref('Purchase') }, ['purchase']),
+  Purchase: {
+    type: 'object',
+    properties: {
+      id: UUID,
+      patientId: UUID,
+      templateId: UUID,
+      status: ENUM(...PURCHASE_STATUSES),
+      terms: ref('PurchaseTermsSnapshot'),
+      termsAcceptedAt: { type: 'string', format: 'date-time' },
+      activatedAt: NULLABLE('string'),
+      expiresAt: NULLABLE('string'),
+      createdAt: { type: 'string', format: 'date-time' },
+    },
+    required: [
+      'id',
+      'patientId',
+      'templateId',
+      'status',
+      'terms',
+      'termsAcceptedAt',
+      'activatedAt',
+      'expiresAt',
+      'createdAt',
+    ],
+    additionalProperties: false,
+  },
+
+  // --- credits (visão completa do servidor — os lotes do saldo incluem reserved/
+  //     consumed/expired; o contrato das SPAs valida o subconjunto que usa) ---
+  CreditLotView: {
+    type: 'object',
+    properties: {
+      id: UUID,
+      origin: ENUM('PURCHASE', 'GRACE_RETURN', 'BONUS', 'ADJUSTMENT'),
+      purchaseId: NULLABLE('string'),
+      total: INT,
+      available: INT,
+      reserved: INT,
+      consumed: INT,
+      expired: INT,
+      expiresAt: NULLABLE('string'),
+      createdAt: { type: 'string', format: 'date-time' },
+    },
+    required: [
+      'id',
+      'origin',
+      'purchaseId',
+      'total',
+      'available',
+      'reserved',
+      'consumed',
+      'expired',
+      'expiresAt',
+      'createdAt',
+    ],
+    additionalProperties: false,
+  },
+  CreditBalanceFullResponse: {
+    type: 'object',
+    properties: {
+      balance: {
+        type: 'object',
+        properties: {
+          patientId: UUID,
+          available: INT,
+          reserved: INT,
+          consumed: INT,
+          expired: INT,
+        },
+        required: ['patientId', 'available', 'reserved', 'consumed', 'expired'],
+        additionalProperties: false,
+      },
+      lots: ref('CreditLotView'),
+    },
+    required: ['balance', 'lots'],
+    additionalProperties: false,
+  },
+  LedgerEntryView: obj(
+    {
+      id: UUID,
+      occurredAt: { type: 'string', format: 'date-time' },
+      lotId: UUID,
+      operation: ENUM(...LEDGER_OPERATIONS),
+      quantity: INT,
+      reason: STR,
+      actor: STR,
+      appointmentId: NULLABLE('string'),
+    },
+    ['id', 'occurredAt', 'lotId', 'operation', 'quantity', 'reason', 'actor', 'appointmentId'],
+  ),
+  LedgerHistoryResponse: obj(
+    { items: ARR(ref('LedgerEntryView')), operations: ARR(ENUM(...LEDGER_OPERATIONS)) },
+    ['items', 'operations'],
+  ),
+  ManualAdjustBody: obj(
+    {
+      patientId: UUID,
+      quantity: { type: 'integer', minimum: 1, maximum: 1000 },
+      reason: { ...STR, minLength: 3, maxLength: 200 },
+      expiresAt: NULLABLE('string'),
+    },
+    ['patientId', 'quantity', 'reason'],
+  ),
+  ManualAdjustResponse: obj({ lot: ref('CreditLotView') }, ['lot']),
+
+  // --- plataforma ---
+  HealthResponse: obj({ status: ENUM('ok') }, ['status']),
+  ReadyResponse: obj({ status: ENUM('ready') }, ['status']),
+};
+
+// ---------------------------------------------------------------------------
+// paths — espelho dos controllers
+// ---------------------------------------------------------------------------
+type Param = Record<string, unknown>;
+
+const pathUuid = (name = 'id', description = 'Identificador (UUID).'): Param => ({
+  name,
+  in: 'path',
+  required: true,
+  description,
+  schema: UUID,
+});
+
+const queryString = (name: string, description: string): Param => ({
+  name,
+  in: 'query',
+  required: false,
+  description,
+  schema: STR,
+});
+
+const queryEnum = (name: string, values: readonly string[], description: string): Param => ({
+  name,
+  in: 'query',
+  required: false,
+  description,
+  schema: { type: 'string', enum: values },
+});
+
+const queryInt = (
+  name: string,
+  description: string,
+  minimum: number,
+  maximum?: number,
+  def?: number,
+): Param => ({
+  name,
+  in: 'query',
+  required: false,
+  description,
+  schema: {
+    type: 'integer',
+    minimum,
+    ...(maximum ? { maximum } : {}),
+    ...(def ? { default: def } : {}),
+  },
+});
+
+const queryUuid = (name: string, description: string): Param => ({
+  name,
+  in: 'query',
+  required: false,
+  description,
+  schema: UUID,
+});
+
+interface OpInput {
+  tag: string;
+  summary: string;
+  /** Papel exigido (entra na descrição; a imposição real é do RequireRole). */
+  role?: string;
+  sec?: boolean;
+  status?: number;
+  res?: string;
+  /** Resposta sem corpo (204). */
+  empty?: boolean;
+  body?: string;
+  params?: Param[];
+  extra?: Record<number, { description: string }>;
+}
+
+function op(o: OpInput): Record<string, unknown> {
+  const responses: Record<number, unknown> = {};
+  if (o.empty) {
+    responses[o.status ?? 204] = { description: 'Sem conteúdo.' };
+  } else if (o.res) {
+    responses[o.status ?? 200] = {
+      description: 'Sucesso.',
+      content: { 'application/json': { schema: ref(o.res) } },
+    };
+  }
+  responses[400] = { description: 'Corpo/parâmetro inválido (problem+json).' };
+  if (o.sec) responses[401] = { description: 'Sessão ausente ou expirada.' };
+  for (const [code, r] of Object.entries(o.extra ?? {})) responses[Number(code)] = r;
+
+  const operation: Record<string, unknown> = {
+    tags: [o.tag],
+    summary: o.summary,
+    description: o.role
+      ? `Requer sessão de ${o.role}.`
+      : o.sec
+        ? 'Requer sessão autenticada.'
+        : 'Público.',
+  };
+  if (o.sec) operation.security = [{ cookieAuth: [] }];
+  if (o.params?.length) operation.parameters = o.params;
+  if (o.body) {
+    operation.requestBody = {
+      required: true,
+      content: { 'application/json': { schema: ref(o.body) } },
+    };
+  }
+  operation.responses = responses;
+  return operation;
+}
+
+const paths: Record<string, Record<string, unknown>> = {
+  '/healthz': {
+    get: op({ tag: 'platform', summary: 'Liveness da API.', res: 'HealthResponse' }),
+  },
+  '/readyz': {
+    get: op({ tag: 'platform', summary: 'Readiness (banco acessível).', res: 'ReadyResponse' }),
+  },
+
+  '/v1/auth/register': {
+    post: op({
+      tag: 'auth',
+      summary: 'Cria a conta e concede a sessão (cookies).',
+      body: 'RegisterBody',
+      status: 201,
+      res: 'LoginResponse',
+      extra: {
+        409: { description: 'E-mail já registrado (EMAIL_TAKEN).' },
+      },
+    }),
+  },
+  '/v1/auth/login': {
+    post: op({
+      tag: 'auth',
+      summary: 'Autentica; três desfechos: sessão, 2FA pendente ou troca de senha obrigatória.',
+      body: 'LoginBody',
+      res: 'LoginResponse',
+      extra: {
+        401: { description: 'Credenciais inválidas.' },
+        423: { description: 'Conta bloqueada (tentativas).' },
+      },
+    }),
+  },
+  '/v1/auth/refresh': {
+    post: op({
+      tag: 'auth',
+      summary: 'Rotaciona a sessão pelo cookie serena_refresh.',
+      res: 'RefreshResponse',
+      sec: true,
+      extra: { 401: { description: 'Refresh ausente/expirado.' } },
+    }),
+  },
+  '/v1/auth/logout': {
+    post: op({
+      tag: 'auth',
+      summary: 'Revoga a sessão e limpa os cookies.',
+      sec: true,
+      empty: true,
+    }),
+  },
+  '/v1/auth/password/forgot': {
+    post: op({
+      tag: 'auth',
+      summary: 'Solicita e-mail de redefinição (resposta neutra).',
+      body: 'ForgotBody',
+      status: 202,
+      res: 'OkResponse',
+    }),
+  },
+  '/v1/auth/password/reset': {
+    post: op({
+      tag: 'auth',
+      summary: 'Define nova senha com o token do e-mail.',
+      body: 'ResetBody',
+      empty: true,
+      extra: { 410: { description: 'Token expirado.' }, 404: { description: 'Token inválido.' } },
+    }),
+  },
+  '/v1/auth/password/initial-change': {
+    post: op({
+      tag: 'auth',
+      summary: 'Troca obrigatória da senha inicial (seed/convite); concede a sessão.',
+      body: 'InitialChangeBody',
+      res: 'SessionGranted',
+      extra: {
+        404: { description: 'Token inválido.' },
+        410: { description: 'Token expirado.' },
+      },
+    }),
+  },
+  '/v1/auth/password/change': {
+    post: op({
+      tag: 'auth',
+      summary: 'Troca de senha da sessão autenticada.',
+      role: 'qualquer usuário autenticado',
+      sec: true,
+      body: 'ChangeBody',
+      empty: true,
+      extra: { 401: { description: 'Senha atual incorreta (UNAUTHORIZED).' } },
+    }),
+  },
+  '/v1/auth/email/verify': {
+    post: op({
+      tag: 'auth',
+      summary: 'Confirma o e-mail com o token do e-mail (uso único, 24 h).',
+      body: 'VerifyEmailBody',
+      empty: true,
+      extra: { 410: { description: 'Token expirado.' }, 404: { description: 'Token inválido.' } },
+    }),
+  },
+  '/v1/auth/email/verify/resend': {
+    post: op({
+      tag: 'auth',
+      summary: 'Reenvia o e-mail de verificação (cooldown 2 min).',
+      body: 'ResendVerificationBody',
+      status: 202,
+      res: 'OkResponse',
+      extra: { 429: { description: 'Cooldown de reenvio ativo.' } },
+    }),
+  },
+  '/v1/auth/2fa/setup': {
+    post: op({
+      tag: 'auth',
+      summary: 'Gera o secret TOTP (segundo fator) — não ativa sozinho.',
+      sec: true,
+      res: 'TwoFaSetupResponse',
+    }),
+  },
+  '/v1/auth/2fa/activate': {
+    post: op({
+      tag: 'auth',
+      summary: 'Ativa o 2FA confirmando um código; devolve os códigos de recuperação (uma vez).',
+      sec: true,
+      body: 'TwoFaActivateBody',
+      res: 'TwoFaActivateResponse',
+    }),
+  },
+  '/v1/auth/2fa/challenge': {
+    post: op({
+      tag: 'auth',
+      summary: 'Etapa 2 do login com 2FA: challengeToken + código TOTP/recuperação.',
+      body: 'TwoFaChallengeBody',
+      res: 'SessionGranted',
+      extra: { 401: { description: 'Código/challenge inválido.' } },
+    }),
+  },
+  '/v1/auth/2fa/disable': {
+    post: op({
+      tag: 'auth',
+      summary: 'Desativa o 2FA (senha + código atual).',
+      sec: true,
+      body: 'TwoFaDisableBody',
+      empty: true,
+    }),
+  },
+  '/v1/auth/2fa/recovery-codes': {
+    post: op({
+      tag: 'auth',
+      summary: 'Regenera os códigos de recuperação (senha exigida).',
+      sec: true,
+      body: 'RecoveryCodesBody',
+      res: 'RecoveryCodesResponse',
+    }),
+  },
+  '/v1/auth/me': {
+    get: op({
+      tag: 'auth',
+      summary: 'Ator + perfil do usuário autenticado.',
+      sec: true,
+      res: 'MeResponse',
+    }),
+  },
+
+  '/v1/professionals/me': {
+    get: op({
+      tag: 'professionals',
+      summary: 'Perfil da profissional.',
+      role: 'profissional',
+      sec: true,
+      res: 'ProfessionalResponse',
+    }),
+    patch: op({
+      tag: 'professionals',
+      summary: 'Atualiza o perfil (otimista por expectedVersion).',
+      role: 'profissional',
+      sec: true,
+      body: 'PatchProfessionalBody',
+      res: 'ProfessionalResponse',
+      extra: { 409: { description: 'Versão conflitante (VERSION_CONFLICT).' } },
+    }),
+  },
+
+  '/v1/patients': {
+    post: op({
+      tag: 'patients',
+      summary: 'Cadastra paciente: autocadastro (PATIENT) ou linha offline (PROFESSIONAL).',
+      role: 'paciente (autocadastro) ou profissional (offline)',
+      sec: true,
+      body: 'CreatePatientBody',
+      status: 201,
+      res: 'PatientCreated',
+      extra: {
+        409: {
+          description:
+            'E-mail já cadastrado no tenant (PATIENT_EMAIL_TAKEN) ou sem profissional ativo único.',
+        },
+      },
+    }),
+    get: op({
+      tag: 'patients',
+      summary: 'Lista pacientes do tenant (busca, situação, paginação).',
+      role: 'profissional',
+      sec: true,
+      res: 'PatientListResponse',
+      params: [
+        queryString('q', 'Busca por nome/e-mail (máx. 120).'),
+        queryEnum('status', ['ACTIVE', 'INACTIVE'], 'Situação do cadastro.'),
+        queryInt('limit', 'Itens por página (1–100).', 1, 100, 20),
+        queryInt('offset', 'Deslocamento (>=0).', 0),
+      ],
+    }),
+  },
+  '/v1/patients/me': {
+    get: op({
+      tag: 'patients',
+      summary: 'Cadastro de paciente do usuário autenticado (mais recente).',
+      role: 'paciente',
+      sec: true,
+      res: 'PatientResponse',
+      extra: { 404: { description: 'Cadastro não encontrado (PATIENT_NOT_FOUND).' } },
+    }),
+  },
+  '/v1/patients/me/purchases': {
+    post: op({
+      tag: 'purchases',
+      summary: 'Pede o pacote: aceite dos termos → compra PENDING_PAYMENT + pagamento PENDING.',
+      role: 'paciente',
+      sec: true,
+      body: 'RequestPurchaseBody',
+      status: 201,
+      res: 'PurchaseCreated',
+      extra: {
+        404: { description: 'Modelo inativo/inexistente (TEMPLATE_NOT_FOUND) ou sem cadastro.' },
+        409: { description: 'Termos mudaram desde o aceite (TERMS_CHANGED).' },
+      },
+    }),
+    get: op({
+      tag: 'purchases',
+      summary: 'Histórico de compras do paciente autenticado.',
+      role: 'paciente',
+      sec: true,
+      res: 'PurchaseListResponse',
+      extra: { 404: { description: 'Cadastro de paciente não encontrado.' } },
+    }),
+  },
+  '/v1/patients/{id}': {
+    get: op({
+      tag: 'patients',
+      summary: 'Detalhe do paciente (dono ou profissional do mesmo tenant; 404 neutro anti-IDOR).',
+      sec: true,
+      res: 'PatientResponse',
+      params: [pathUuid()],
+      extra: { 404: { description: 'Paciente não encontrado (neutro).' } },
+    }),
+    patch: op({
+      tag: 'patients',
+      summary: 'Atualiza dados do paciente (otimista por expectedVersion).',
+      sec: true,
+      body: 'UpdatePatientBody',
+      res: 'PatientResponse',
+      params: [pathUuid()],
+      extra: {
+        404: { description: 'Paciente não encontrado (neutro).' },
+        409: { description: 'Versão conflitante (VERSION_CONFLICT).' },
+      },
+    }),
+  },
+  '/v1/patients/{id}/deactivate': {
+    post: op({
+      tag: 'patients',
+      summary: 'Inativa o cadastro do paciente.',
+      role: 'profissional',
+      sec: true,
+      res: 'PatientResponse',
+      params: [pathUuid()],
+      extra: { 404: { description: 'Paciente não encontrado (neutro).' } },
+    }),
+  },
+  '/v1/patients/{id}/reactivate': {
+    post: op({
+      tag: 'patients',
+      summary: 'Reativa o cadastro do paciente.',
+      role: 'profissional',
+      sec: true,
+      res: 'PatientResponse',
+      params: [pathUuid()],
+      extra: { 404: { description: 'Paciente não encontrado (neutro).' } },
+    }),
+  },
+
+  '/v1/packages': {
+    post: op({
+      tag: 'packages',
+      summary: 'Cria modelo de pacote (versão 1).',
+      role: 'profissional',
+      sec: true,
+      body: 'CreateTemplateBody',
+      status: 201,
+      res: 'CreateTemplateResponse',
+    }),
+    get: op({
+      tag: 'packages',
+      summary: 'Modelos do tenant: profissional vê todos; paciente vê apenas os ativos.',
+      sec: true,
+      res: 'PackageListResponse',
+    }),
+  },
+  '/v1/packages/{id}/terms': {
+    get: op({
+      tag: 'packages',
+      summary: 'Snapshot imutável dos termos (o que o paciente aceita ao comprar).',
+      sec: true,
+      res: 'TermsResponse',
+      params: [pathUuid()],
+      extra: { 404: { description: 'Modelo não encontrado (paciente: só ativos).' } },
+    }),
+  },
+  '/v1/packages/{id}': {
+    patch: op({
+      tag: 'packages',
+      summary: 'Edita o modelo (nova versão; compras antigas guardam o snapshot).',
+      role: 'profissional',
+      sec: true,
+      body: 'PatchTemplateBody',
+      res: 'UpdateTemplateResponse',
+      params: [pathUuid()],
+      extra: {
+        404: { description: 'Modelo não encontrado (neutro).' },
+        409: { description: 'Versão conflitante (VERSION_CONFLICT).' },
+      },
+    }),
+  },
+  '/v1/packages/{id}/activate': {
+    post: op({
+      tag: 'packages',
+      summary: 'Ativa o modelo (aparece para os pacientes).',
+      role: 'profissional',
+      sec: true,
+      body: 'TemplateStatusBody',
+      res: 'UpdateTemplateResponse',
+      params: [pathUuid()],
+      extra: { 409: { description: 'Já ativo (no-op idempotente) ou versão conflitante.' } },
+    }),
+  },
+  '/v1/packages/{id}/deactivate': {
+    post: op({
+      tag: 'packages',
+      summary: 'Inativa o modelo (some das compras novas).',
+      role: 'profissional',
+      sec: true,
+      body: 'TemplateStatusBody',
+      res: 'UpdateTemplateResponse',
+      params: [pathUuid()],
+      extra: { 409: { description: 'Já inativo (no-op idempotente) ou versão conflitante.' } },
+    }),
+  },
+
+  '/v1/payments': {
+    get: op({
+      tag: 'payments',
+      summary: 'Pagamentos do tenant (filtro por situação e paciente).',
+      role: 'profissional',
+      sec: true,
+      res: 'PaymentListResponse',
+      params: [
+        queryEnum('status', PAYMENT_STATUSES, 'Situação do pagamento.'),
+        queryUuid('patientId', 'Restringe ao paciente.'),
+      ],
+    }),
+  },
+  '/v1/payments/{id}': {
+    get: op({
+      tag: 'payments',
+      summary: 'Detalhe do pagamento (404 neutro anti-IDOR).',
+      role: 'profissional',
+      sec: true,
+      res: 'PaymentDetailResponse',
+      params: [pathUuid()],
+      extra: { 404: { description: 'Pagamento não encontrado (neutro).' } },
+    }),
+  },
+  '/v1/payments/{id}/confirm': {
+    post: op({
+      tag: 'payments',
+      summary: 'Confirma o recebimento; changed=false se já estava confirmado (no-op).',
+      role: 'profissional',
+      sec: true,
+      res: 'PaymentActionResponse',
+      params: [pathUuid()],
+      extra: { 409: { description: 'Estado não permite (ex.: já estornado).' } },
+    }),
+  },
+  '/v1/payments/{id}/reject': {
+    post: op({
+      tag: 'payments',
+      summary: 'Rejeita com motivo.',
+      role: 'profissional',
+      sec: true,
+      body: 'RejectPaymentBody',
+      res: 'PaymentActionResponse',
+      params: [pathUuid()],
+      extra: { 409: { description: 'Estado não permite.' } },
+    }),
+  },
+  '/v1/payments/{id}/cancel': {
+    post: op({
+      tag: 'payments',
+      summary: 'Desistência (paciente/profissional) antes do recebimento.',
+      role: 'profissional',
+      sec: true,
+      res: 'PaymentActionResponse',
+      params: [pathUuid()],
+      extra: { 409: { description: 'Estado não permite.' } },
+    }),
+  },
+  '/v1/payments/{id}/refund': {
+    post: op({
+      tag: 'payments',
+      summary: 'Estorna o confirmado (credita de volta apenas o disponível — D-04).',
+      role: 'profissional',
+      sec: true,
+      res: 'PaymentActionResponse',
+      params: [pathUuid()],
+      extra: { 409: { description: 'Estado não permite.' } },
+    }),
+  },
+
+  '/v1/purchases': {
+    get: op({
+      tag: 'purchases',
+      summary: 'Funil de compras do tenant (filtro por situação e paciente).',
+      role: 'profissional',
+      sec: true,
+      res: 'PurchaseListResponse',
+      params: [
+        queryEnum('status', PURCHASE_STATUSES, 'Situação da compra.'),
+        queryUuid('patientId', 'Restringe ao paciente.'),
+      ],
+    }),
+  },
+  '/v1/purchases/{id}': {
+    get: op({
+      tag: 'purchases',
+      summary: 'Detalhe da compra (404 neutro anti-IDOR).',
+      role: 'profissional',
+      sec: true,
+      res: 'PurchaseDetailResponse',
+      params: [pathUuid()],
+      extra: { 404: { description: 'Compra não encontrada (neutro).' } },
+    }),
+  },
+
+  '/v1/credits/me': {
+    get: op({
+      tag: 'credits',
+      summary: 'Saldo e lotes de créditos do paciente autenticado.',
+      role: 'paciente',
+      sec: true,
+      res: 'CreditBalanceFullResponse',
+      extra: { 404: { description: 'Cadastro de paciente não encontrado.' } },
+    }),
+  },
+  '/v1/credits/me/history': {
+    get: op({
+      tag: 'credits',
+      summary: 'Ledger append-only do paciente (entrada por entrada).',
+      role: 'paciente',
+      sec: true,
+      res: 'LedgerHistoryResponse',
+      params: [queryInt('limit', 'Entradas retornadas (1–200).', 1, 200, 50)],
+      extra: { 404: { description: 'Cadastro de paciente não encontrado.' } },
+    }),
+  },
+  '/v1/credits/manual-adjust': {
+    post: op({
+      tag: 'credits',
+      summary: 'Ajuste manual (aditivo) de créditos — lote com validade opcional.',
+      role: 'profissional',
+      sec: true,
+      body: 'ManualAdjustBody',
+      status: 201,
+      res: 'ManualAdjustResponse',
+      extra: { 404: { description: 'Paciente não encontrado (neutro).' } },
+    }),
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Documento + escrita
+// ---------------------------------------------------------------------------
+const doc = {
+  openapi: '3.1.0',
+  info: {
+    title: 'Serena API',
+    version: '1.2.0',
+    description:
+      'API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). ' +
+      'Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). ' +
+      'Não descreve as rotas HTML (/ , /app, /admin) nem as ferramentas de sandbox (dev). ' +
+      'Artefato gerado por `pnpm --filter @serena/api export:openapi` — o CI compara com o commitado.',
+  },
+  servers: [{ url: '/', description: 'Relativo à origem da API.' }],
+  tags: [
+    { name: 'auth', description: 'Conta, sessão, senha, e-mail e 2FA (F1.1–F1.3).' },
+    { name: 'professionals', description: 'Perfil da psicóloga (F1.4).' },
+    { name: 'patients', description: 'Cadastro de pacientes (F1.5).' },
+    { name: 'packages', description: 'Catálogo de pacotes (F1.6).' },
+    { name: 'payments', description: 'Pagamentos manuais (F2.1).' },
+    { name: 'purchases', description: 'Compras com snapshot de termos (F2.3).' },
+    { name: 'credits', description: 'Lotes e ledger append-only (F2.2).' },
+    { name: 'platform', description: 'Saúde da API.' },
+  ],
+  components: {
+    securitySchemes: {
+      cookieAuth: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'serena_access',
+        description: 'Sessão opaca; serena_refresh rotaciona em /v1/auth/refresh.',
+      },
+    },
+    schemas,
+  },
+  paths,
+} as const;
+
+const OUT = join(process.cwd(), 'openapi.json');
+const operations = Object.values(paths).reduce((acc, item) => acc + Object.keys(item).length, 0);
+writeFileSync(OUT, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
+console.log(`>> ${OUT}: ${operations} operações, ${Object.keys(schemas).length} esquemas.`);
