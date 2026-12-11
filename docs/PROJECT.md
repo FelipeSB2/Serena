@@ -1,7 +1,7 @@
 # Serena — Registro do Projeto (continuidade)
 
 > **Propósito:** este é o documento central de continuidade. Qualquer sessão nova começa aqui.
-> Última atualização: 2026-12-10 (sessão 9 — Fase 2 completa: compra → pagamento → créditos) · Mantenedor: agente de continuidade
+> Última atualização: 2026-12-11 (sessão 10 — F1.7 completa: convite ao paciente offline + OpenAPI 3.1 com drift-check no CI) · Mantenedor: agente de continuidade
 > Documentos irmãos: [Plano de desenvolvimento](../../../upload/PsicoManager_Plano_de_Desenvolvimento.md) (fonte da verdade funcional) · `docs/adr/` (decisões estruturais) · `docs/plans/` (planos de ações complexas)
 
 ---
@@ -180,7 +180,7 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 ### Pendentes (ordenadas por prioridade/dependência)
 
 - [ ] **Push inicial para o GitHub privado** — via interface no preview (usuário cola URL + PAT; a chave não passa pelo chat). Repo vazio com **nome `serena`** + PAT fine-grained (Contents: write) — ver runbook.
-- [ ] **F1.7 (restos)** — export OpenAPI dos contracts (CI compara com o anterior); template **InvitePatient** em `notifications` (adiado da F1.5, D-F1.5-12); trocar fixtures por dados reais conforme as Fases 2–6 forem construídas.
+- [ ] **F1.7 (restos)** — export OpenAPI e InvitePatient **entregues na sessão 10**; resta trocar fixtures por dados reais conforme as Fases 2–6 forem construídas (agenda ainda é fixture — Fase 3).
 - [ ] Dívidas menores: teste de migração incremental (hoje só "do zero" no global-setup; a F1.1 validou incremental manualmente no banco dev); rate limit por IP (hoje só por conta); limpeza/retenção de `outbox`/`processed_events` (Fase 6); `problem-details` traduz mensagens cruas de HttpException do Nest (menor); contador de último T do TOTP anti-replay de janela (Fase 6, se necessário); code-splitting dos bundles das SPAs (chunks > 500 kB, só warning).
 
 ## 4. Problemas identificados / fragilidades
@@ -215,6 +215,13 @@ Migração `0004` (`identity.users`, `identity.sessions`, `identity.password_res
 - Ressalva honesta registrada: navegadores que bloqueiam cookies third-party integralmente (Safari/ITP) podem ainda exigir abrir o preview em aba própria — com None; Secure o Chrome padrão funciona embutido.
 
 ## 5. Registro de alterações (changelog de sessões)
+
+### 2026-12-11 — Sessão de continuidade 10 (F1.7 completo + ambiente)
+
+- Ambiente no início do ciclo: processos mortos (normal entre ciclos — API e PG parados). `run-api.sh` auto-curou tudo ("nada a migrar", seed intacto) — **sem recycle, sem perda** (a suspeita de corrupção `branches: ain]` no ci.yml era artefato de exibição ANSI comendo `[m` — mesmo caso do P-02, confirmado são por `od -c`).
+- **InvitePatient (D-F1.5-12, commit `70f3a34`)**: `PatientRegistered.v1` com `hasUser=false` → `OnPatientRegistered` → e-mail neutro `patients.invite` com link `appBaseUrl/criar-conta`; o texto pede o MESMO e-mail (o claim conecta conta↔perfil); dedupe por paciente; autocadastro/claim não convida. 5 unit + 1 int (e-mail capturado no canal em memória; claim posterior não duplica).
+- **Export OpenAPI (commit `e5fca2c`)**: `apps/api/openapi.json` (3.1; 46 operações, 55 esquemas) gerado por `pnpm --filter @serena/api export:openapi`; componentes derivados dos contratos Zod via `z.toJSONSchema`; paths espelhando os controllers. `openapi:check` (raiz) regenera + `git diff --exit-code` — pipeline e CI ganham a etapa (drift de contrato sem commit falha). `@serena/contracts` declarada como dependência da API; gerador é determinístico (duas gerações idênticas).
+- Pipeline 100% verde (10 etapas, agora com openapi:check): 127 unit + 256 int + 15 E2E.
 
 ### 2026-12-10 — Sessão de continuidade 9 (Fase 2 completa)
 
