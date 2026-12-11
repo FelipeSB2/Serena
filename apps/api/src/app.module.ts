@@ -14,6 +14,7 @@ import { PatientsModule } from './modules/patients/public-api';
 import { PATIENTS_TOKENS } from './modules/patients/public-api';
 import { PgPatientsRepository } from './modules/patients/public-api';
 import { CatalogModule } from './modules/catalog/public-api';
+import { AvailabilityModule } from './modules/availability/public-api';
 import { PaymentsModule } from './modules/payments/public-api';
 import { CreditsModule } from './modules/credits/public-api';
 import { PurchasesModule } from './modules/purchases/public-api';
@@ -281,6 +282,7 @@ export class AppModule {
           accountDirectoryProvider: accountDirectoryProvider(),
         }),
         CatalogModule.register(),
+        AvailabilityModule.register(),
         PaymentsModule.register(),
         CreditsModule.register(),
         PurchasesModule.register({

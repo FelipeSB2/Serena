@@ -45,6 +45,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       this.logger.error('http.unhandled', {
         requestId: req.requestId,
         error: exception instanceof Error ? exception.message : String(exception),
+        stack: exception instanceof Error ? exception.stack : undefined,
       });
     }
 

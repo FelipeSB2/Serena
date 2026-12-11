@@ -280,6 +280,69 @@ export const creditBalanceResponseSchema = z.object({
 export type CreditBalanceResponse = z.infer<typeof creditBalanceResponseSchema>;
 
 // ---------------------------------------------------------------------------
+// availability (F3.1) — M08 regras, settings, time-off, bloqueios e grade
+// ---------------------------------------------------------------------------
+
+export const weeklyRuleSchema = z.object({
+  weekday: z.number().int().min(0).max(6),
+  startMinute: z.number().int().min(0).max(1439),
+  endMinute: z.number().int().min(1).max(1440),
+  /** 'HH:MM' local da profissional (derivado — conveniência de exibição). */
+  start: z.string(),
+  end: z.string(),
+});
+export type WeeklyRuleView = z.infer<typeof weeklyRuleSchema>;
+export const availabilityRulesResponseSchema = z.object({ items: z.array(weeklyRuleSchema) });
+export const availabilityRulesBodySchema = z.object({
+  rules: z
+    .array(
+      z.object({
+        weekday: z.number().int().min(0).max(6),
+        startMinute: z.number().int().min(0).max(1439),
+        endMinute: z.number().int().min(1).max(1440),
+      }),
+    )
+    .max(70),
+});
+
+export const availabilitySettingsSchema = z.object({
+  slotStepMin: z.number().int(),
+  interSessionGapMin: z.number().int(),
+  minLeadHours: z.number().int(),
+  maxLeadDays: z.number().int(),
+});
+export type AvailabilitySettingsView = z.infer<typeof availabilitySettingsSchema>;
+export const availabilitySettingsResponseSchema = z.object({
+  settings: availabilitySettingsSchema,
+});
+export const availabilitySettingsBodySchema = availabilitySettingsSchema.partial();
+
+export const timeOffSchema = z.object({
+  id: z.string(),
+  startsOn: z.string(),
+  endsOn: z.string(),
+  reason: z.string(),
+});
+export type TimeOffView = z.infer<typeof timeOffSchema>;
+export const timeOffResponseSchema = z.object({ timeOff: timeOffSchema });
+
+export const availabilitySlotSchema = z.object({
+  time: z.string(),
+  start: z.string(),
+  end: z.string(),
+  available: z.boolean(),
+  reason: z.enum(['FREE', 'PAST', 'MIN_LEAD', 'MAX_LEAD', 'TIME_OFF', 'BLOCKED', 'BUSY']),
+});
+export type AvailabilitySlot = z.infer<typeof availabilitySlotSchema>;
+export const availabilitySlotsResponseSchema = z.object({
+  date: z.string(),
+  timeZone: z.string(),
+  settings: availabilitySettingsSchema,
+  slots: z.array(availabilitySlotSchema),
+});
+export type AvailabilitySlotsResponse = z.infer<typeof availabilitySlotsResponseSchema>;
+
+// ---------------------------------------------------------------------------
 // Fixtures — módulos das Fases 2–6 (dados de demonstração, SEMPRE sinalizados)
 // ---------------------------------------------------------------------------
 

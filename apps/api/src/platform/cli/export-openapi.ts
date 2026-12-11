@@ -31,6 +31,12 @@ import {
   purchaseCreatedSchema,
   purchaseListResponseSchema,
   purchaseTermsSnapshotSchema,
+  availabilityRulesResponseSchema,
+  availabilityRulesBodySchema,
+  availabilitySettingsResponseSchema,
+  availabilitySettingsBodySchema,
+  availabilitySlotsResponseSchema,
+  timeOffResponseSchema,
   registerBodySchema,
   sessionGrantedSchema,
   twoFaActivateResponseSchema,
@@ -104,6 +110,55 @@ const schemas: Record<string, Schema> = {
   PurchaseListResponse: json(purchaseListResponseSchema),
   PurchaseCreated: json(purchaseCreatedSchema),
   CreditBalanceResponse: json(creditBalanceResponseSchema),
+  AvailabilityRulesResponse: json(availabilityRulesResponseSchema),
+  AvailabilityRulesBody: json(availabilityRulesBodySchema),
+  AvailabilitySettingsResponse: json(availabilitySettingsResponseSchema),
+  AvailabilitySettingsBody: json(availabilitySettingsBodySchema),
+  AvailabilitySlotsResponse: json(availabilitySlotsResponseSchema),
+  TimeOffResponse: json(timeOffResponseSchema),
+
+  // --- availability (corpos sem contrato Zod próprio da API) ---
+  TimeOffBody: obj(
+    {
+      startsOn: { ...STR, pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+      endsOn: { ...STR, pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+      reason: { ...STR, minLength: 3, maxLength: 200 },
+    },
+    ['startsOn', 'endsOn', 'reason'],
+  ),
+  BlockBody: obj(
+    {
+      startsAt: { type: 'string', format: 'date-time' },
+      endsAt: { type: 'string', format: 'date-time' },
+      reason: { ...STR, minLength: 3, maxLength: 200 },
+    },
+    ['startsAt', 'endsAt', 'reason'],
+  ),
+  BlockCreatedResponse: obj(
+    {
+      block: obj(
+        {
+          id: UUID,
+          startsAt: { type: 'string', format: 'date-time' },
+          endsAt: { type: 'string', format: 'date-time' },
+          reason: STR,
+        },
+        ['id', 'startsAt', 'endsAt', 'reason'],
+      ),
+      conflicts: ARR(
+        obj(
+          {
+            appointmentId: UUID,
+            patientId: UUID,
+            start: { type: 'string', format: 'date-time' },
+            end: { type: 'string', format: 'date-time' },
+          },
+          ['appointmentId', 'patientId', 'start', 'end'],
+        ),
+      ),
+    },
+    ['block', 'conflicts'],
+  ),
 
   // --- auth (só da API — não aparecem nas SPAs) ---
   RefreshResponse: obj({ user: obj({ id: STR, role: STR }, ['id', 'role']) }, ['user']),
@@ -918,6 +973,90 @@ const paths: Record<string, Record<string, unknown>> = {
       extra: { 404: { description: 'Paciente não encontrado (neutro).' } },
     }),
   },
+
+  // --- availability (F3.1 — M08) ---
+  '/v1/availability/rules': {
+    get: op({
+      tag: 'availability',
+      summary: 'Regras semanais de atendimento (minutos locais + HH:MM derivado).',
+      role: 'profissional',
+      sec: true,
+      res: 'AvailabilityRulesResponse',
+    }),
+    put: op({
+      tag: 'availability',
+      summary: 'Substitui ATOMICAMENTE o conjunto de regras semanais.',
+      role: 'profissional',
+      sec: true,
+      body: 'AvailabilityRulesBody',
+      res: 'AvailabilityRulesResponse',
+      extra: { 422: { description: 'Sobreposição de janelas no mesmo dia (RULES_OVERLAP).' } },
+    }),
+  },
+  '/v1/availability/settings': {
+    get: op({
+      tag: 'availability',
+      summary: 'Ajustes da grade (defaults quando nunca configurados).',
+      role: 'profissional',
+      sec: true,
+      res: 'AvailabilitySettingsResponse',
+    }),
+    put: op({
+      tag: 'availability',
+      summary: 'Upsert dos ajustes da grade (passo, intervalo, antecedências).',
+      role: 'profissional',
+      sec: true,
+      body: 'AvailabilitySettingsBody',
+      res: 'AvailabilitySettingsResponse',
+    }),
+  },
+  '/v1/availability/time-off': {
+    post: op({
+      tag: 'availability',
+      summary: 'Afastamento por dia (férias/ausência) — a grade do dia some.',
+      role: 'profissional',
+      sec: true,
+      body: 'TimeOffBody',
+      status: 201,
+      res: 'TimeOffResponse',
+    }),
+  },
+  '/v1/availability/blocks': {
+    post: op({
+      tag: 'availability',
+      summary: 'Bloqueio pontual com horário exato (D-07: devolve conflitos com agendamentos).',
+      role: 'profissional',
+      sec: true,
+      body: 'BlockBody',
+      status: 201,
+      res: 'BlockCreatedResponse',
+    }),
+  },
+  '/v1/availability/slots': {
+    get: op({
+      tag: 'availability',
+      summary: 'Grade de horários do dia (duração vem do pacote — D-01; fuso do profissional).',
+      sec: true,
+      res: 'AvailabilitySlotsResponse',
+      params: [
+        {
+          name: 'date',
+          in: 'query',
+          required: true,
+          schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+          description: 'Data local da profissional (YYYY-MM-DD).',
+        },
+        {
+          name: 'durationMin',
+          in: 'query',
+          required: true,
+          schema: { type: 'integer', minimum: 15, maximum: 480 },
+          description: 'Duração da sessão (do pacote/snapshot).',
+        },
+      ],
+      extra: { 404: { description: 'Cadastro de paciente não encontrado (papel paciente).' } },
+    }),
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -927,7 +1066,7 @@ const doc = {
   openapi: '3.1.0',
   info: {
     title: 'Serena API',
-    version: '1.2.0',
+    version: '1.3.0',
     description:
       'API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). ' +
       'Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). ' +
@@ -943,6 +1082,7 @@ const doc = {
     { name: 'payments', description: 'Pagamentos manuais (F2.1).' },
     { name: 'purchases', description: 'Compras com snapshot de termos (F2.3).' },
     { name: 'credits', description: 'Lotes e ledger append-only (F2.2).' },
+    { name: 'availability', description: 'Disponibilidade e grade de horários (F3.1).' },
     { name: 'platform', description: 'Saúde da API.' },
   ],
   components: {
