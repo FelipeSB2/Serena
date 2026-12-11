@@ -36,6 +36,7 @@ import {
   availabilitySettingsResponseSchema,
   availabilitySettingsBodySchema,
   availabilitySlotsResponseSchema,
+  cancellationPolicyResponseSchema,
   timeOffResponseSchema,
   registerBodySchema,
   sessionGrantedSchema,
@@ -116,6 +117,19 @@ const schemas: Record<string, Schema> = {
   AvailabilitySettingsBody: json(availabilitySettingsBodySchema),
   AvailabilitySlotsResponse: json(availabilitySlotsResponseSchema),
   TimeOffResponse: json(timeOffResponseSchema),
+  CancellationPolicyResponse: json(cancellationPolicyResponseSchema),
+
+  // --- cancellation-policy (corpo da API) ---
+  PolicyUpdateBody: obj(
+    {
+      windowHours: { type: 'integer', minimum: 1, maximum: 168 },
+      lateCancelOutcome: ENUM('RETURN', 'CONSUME'),
+      noShowOutcome: ENUM('RETURN', 'CONSUME'),
+      adminCancelOutcome: ENUM('RETURN'),
+      rescheduleWindowHours: { type: 'integer', minimum: 0, maximum: 168 },
+    },
+    [],
+  ),
 
   // --- availability (corpos sem contrato Zod próprio da API) ---
   TimeOffBody: obj(
@@ -1057,11 +1071,27 @@ const paths: Record<string, Record<string, unknown>> = {
       extra: { 404: { description: 'Cadastro de paciente não encontrado (papel paciente).' } },
     }),
   },
+  '/v1/cancellation-policy': {
+    get: op({
+      tag: 'cancellation-policy',
+      summary: 'Política de cancelamento vigente (defaults quando nunca configurada).',
+      role: 'profissional',
+      sec: true,
+      res: 'CancellationPolicyResponse',
+    }),
+    put: op({
+      tag: 'cancellation-policy',
+      summary: 'Upsert da política com bump de versão (admin=RETURN é invariante).',
+      role: 'profissional',
+      sec: true,
+      body: 'PolicyUpdateBody',
+      res: 'CancellationPolicyResponse',
+      extra: {
+        422: { description: 'Violação de invariante/limite (ADMIN_OUTCOME_IMMUTABLE…).' },
+      },
+    }),
+  },
 };
-
-// ---------------------------------------------------------------------------
-// Documento + escrita
-// ---------------------------------------------------------------------------
 const doc = {
   openapi: '3.1.0',
   info: {
@@ -1083,6 +1113,10 @@ const doc = {
     { name: 'purchases', description: 'Compras com snapshot de termos (F2.3).' },
     { name: 'credits', description: 'Lotes e ledger append-only (F2.2).' },
     { name: 'availability', description: 'Disponibilidade e grade de horários (F3.1).' },
+    {
+      name: 'cancellation-policy',
+      description: 'Política versionada de cancelamento/falta/remarcação (F3.2).',
+    },
     { name: 'platform', description: 'Saúde da API.' },
   ],
   components: {

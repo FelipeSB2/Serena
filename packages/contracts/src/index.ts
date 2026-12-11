@@ -343,6 +343,25 @@ export const availabilitySlotsResponseSchema = z.object({
 export type AvailabilitySlotsResponse = z.infer<typeof availabilitySlotsResponseSchema>;
 
 // ---------------------------------------------------------------------------
+// cancellation-policy (F3.2) — M10 política versionada
+// ---------------------------------------------------------------------------
+
+export const cancellationPolicySchema = z.object({
+  version: z.number().int(),
+  windowHours: z.number().int(),
+  lateCancelOutcome: z.enum(['RETURN', 'CONSUME']),
+  noShowOutcome: z.enum(['RETURN', 'CONSUME']),
+  adminCancelOutcome: z.literal('RETURN'),
+  rescheduleWindowHours: z.number().int(),
+});
+export type CancellationPolicyView = z.infer<typeof cancellationPolicySchema>;
+export const cancellationPolicyResponseSchema = z.object({
+  policy: cancellationPolicySchema,
+  isDefault: z.boolean(),
+});
+export type CancellationPolicyResponse = z.infer<typeof cancellationPolicyResponseSchema>;
+
+// ---------------------------------------------------------------------------
 // Fixtures — módulos das Fases 2–6 (dados de demonstração, SEMPRE sinalizados)
 // ---------------------------------------------------------------------------
 

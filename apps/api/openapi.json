@@ -45,6 +45,10 @@
       "description": "Disponibilidade e grade de horários (F3.1)."
     },
     {
+      "name": "cancellation-policy",
+      "description": "Política versionada de cancelamento/falta/remarcação (F3.2)."
+    },
+    {
       "name": "platform",
       "description": "Saúde da API."
     }
@@ -1661,6 +1665,104 @@
         "required": [
           "timeOff"
         ],
+        "additionalProperties": false
+      },
+      "CancellationPolicyResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "windowHours": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "lateCancelOutcome": {
+                "type": "string",
+                "enum": [
+                  "RETURN",
+                  "CONSUME"
+                ]
+              },
+              "noShowOutcome": {
+                "type": "string",
+                "enum": [
+                  "RETURN",
+                  "CONSUME"
+                ]
+              },
+              "adminCancelOutcome": {
+                "type": "string",
+                "const": "RETURN"
+              },
+              "rescheduleWindowHours": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "version",
+              "windowHours",
+              "lateCancelOutcome",
+              "noShowOutcome",
+              "adminCancelOutcome",
+              "rescheduleWindowHours"
+            ],
+            "additionalProperties": false
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "policy",
+          "isDefault"
+        ],
+        "additionalProperties": false
+      },
+      "PolicyUpdateBody": {
+        "type": "object",
+        "properties": {
+          "windowHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
+          },
+          "lateCancelOutcome": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "CONSUME"
+            ]
+          },
+          "noShowOutcome": {
+            "type": "string",
+            "enum": [
+              "RETURN",
+              "CONSUME"
+            ]
+          },
+          "adminCancelOutcome": {
+            "type": "string",
+            "enum": [
+              "RETURN"
+            ]
+          },
+          "rescheduleWindowHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 168
+          }
+        },
+        "required": [],
         "additionalProperties": false
       },
       "TimeOffBody": {
@@ -4945,6 +5047,81 @@
           },
           "404": {
             "description": "Cadastro de paciente não encontrado (papel paciente)."
+          }
+        }
+      }
+    },
+    "/v1/cancellation-policy": {
+      "get": {
+        "tags": [
+          "cancellation-policy"
+        ],
+        "summary": "Política de cancelamento vigente (defaults quando nunca configurada).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "cancellation-policy"
+        ],
+        "summary": "Upsert da política com bump de versão (admin=RETURN é invariante).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyUpdateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPolicyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "422": {
+            "description": "Violação de invariante/limite (ADMIN_OUTCOME_IMMUTABLE…)."
           }
         }
       }
