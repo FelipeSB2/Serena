@@ -43,6 +43,8 @@ import {
   appointmentDetailResponseSchema,
   appointmentViewSchema,
   cancellationPreviewResponseSchema,
+  auditListResponseSchema,
+  auditChainResponseSchema,
   registerBodySchema,
   sessionGrantedSchema,
   twoFaActivateResponseSchema,
@@ -125,6 +127,8 @@ const schemas: Record<string, Schema> = {
   CancellationPolicyResponse: json(cancellationPolicyResponseSchema),
   AppointmentCreated: json(appointmentCreatedSchema),
   AppointmentView: json(appointmentViewSchema),
+  AuditListResponse: json(auditListResponseSchema),
+  AuditChainResponse: json(auditChainResponseSchema),
   AppointmentListResponse: json(appointmentListResponseSchema),
   AppointmentDetailResponse: json(appointmentDetailResponseSchema),
   CancellationPreviewResponse: json(cancellationPreviewResponseSchema),
@@ -1294,12 +1298,74 @@ const paths: Record<string, Record<string, unknown>> = {
       ],
     }),
   },
+  '/v1/audit': {
+    get: op({
+      tag: 'audit',
+      summary: 'Trilha de auditoria do tenant (mais recente primeiro, cursor nextBefore).',
+      role: 'profissional',
+      sec: true,
+      res: 'AuditListResponse',
+      params: [
+        {
+          name: 'limit',
+          in: 'query',
+          required: false,
+          schema: { type: 'integer', minimum: 1, maximum: 200 },
+          description: 'Itens por página (default 50).',
+        },
+        {
+          name: 'before',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Cursor: occurred_at estritamente anterior.',
+        },
+        {
+          name: 'from',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Início inclusive.',
+        },
+        {
+          name: 'to',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Fim inclusive.',
+        },
+        {
+          name: 'entityId',
+          in: 'query',
+          required: false,
+          schema: { type: 'string' },
+          description: 'Filtra por entidade.',
+        },
+        {
+          name: 'action',
+          in: 'query',
+          required: false,
+          schema: { type: 'string' },
+          description: 'Filtra por código estável (ex.: payments.payment.confirmed).',
+        },
+      ],
+    }),
+  },
+  '/v1/audit/chain': {
+    get: op({
+      tag: 'audit',
+      summary: 'Verificação da cadeia de hash (detecção de edição/exclusão/reordenação).',
+      role: 'profissional',
+      sec: true,
+      res: 'AuditChainResponse',
+    }),
+  },
 };
 const doc = {
   openapi: '3.1.0',
   info: {
     title: 'Serena API',
-    version: '1.4.0',
+    version: '1.5.0',
     description:
       'API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). ' +
       'Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). ' +
@@ -1321,6 +1387,10 @@ const doc = {
       description: 'Política versionada de cancelamento/falta/remarcação (F3.2).',
     },
     { name: 'scheduling', description: 'Agendamentos, remarcação e desfechos (F3.3).' },
+    {
+      name: 'audit',
+      description: 'Trilha imutável de ações administrativas com cadeia de hash (F4.1).',
+    },
     { name: 'platform', description: 'Saúde da API.' },
   ],
   components: {

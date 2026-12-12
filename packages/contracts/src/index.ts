@@ -522,6 +522,40 @@ export interface ReportSnapshot {
   series: { month: string; count: number }[];
 }
 
+// ---------------------------------------------------------------------------
+// F4.1 — audit (M12): trilha imutável de ações administrativas.
+// ---------------------------------------------------------------------------
+
+export const auditEntrySchema = z.object({
+  id: z.string(),
+  occurredAt: z.string(),
+  actorKind: z.enum(['professional', 'patient', 'system']),
+  actorId: z.string().nullable(),
+  role: z.string(),
+  action: z.string(),
+  entityType: z.string(),
+  entityId: z.string(),
+  before: z.unknown().nullable(),
+  after: z.unknown().nullable(),
+  reason: z.string().nullable(),
+  source: z.enum(['use-case', 'job']),
+});
+export type AuditEntryView = z.infer<typeof auditEntrySchema>;
+
+export const auditListResponseSchema = z.object({
+  items: z.array(auditEntrySchema),
+  nextBefore: z.string().nullable(),
+});
+export type AuditListResponse = z.infer<typeof auditListResponseSchema>;
+
+export const auditChainResponseSchema = z.object({
+  ok: z.boolean(),
+  checked: z.number().int(),
+  brokenAt: z.string().nullable(),
+  brokenWhy: z.string().nullable(),
+});
+export type AuditChainResponse = z.infer<typeof auditChainResponseSchema>;
+
 export { apiFetch, ApiError } from './client';
 export type { ApiFetchOptions } from './client';
 export * from './format';

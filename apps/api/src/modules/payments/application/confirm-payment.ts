@@ -6,6 +6,7 @@ import type {
 } from '../../shared-kernel/public-api';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared-kernel/public-api';
 import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { Payment } from '../domain/payment';
 import type { PaymentsRepository } from './ports';
 import { PAYMENT_CHANGED } from './create-payment';
@@ -44,6 +45,8 @@ export class ConfirmPayment {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional — chamadas existentes seguem válidas). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
   async execute(input: {
@@ -77,6 +80,15 @@ export class ConfirmPayment {
             { tenantId: updated.professionalId },
           ),
         ]);
+        await this.audit?.record({
+          professionalId: updated.professionalId,
+          actor: { kind: 'professional', id: input.actor.userId, role: input.actor.role },
+          action: 'payments.payment.confirmed',
+          entityType: 'payment',
+          entityId: updated.id,
+          before: { status: current.status, amountCents: current.amountCents },
+          after: { status: updated.status, amountCents: updated.amountCents },
+        });
         return { payment: updated, changed: true };
       }
       // Nenhuma linha mudou: ou já foi confirmado (no-op idempotente), ou perdeu

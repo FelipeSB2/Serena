@@ -1,5 +1,7 @@
 import { ValidationError } from '../../shared-kernel/public-api';
+import type { TransactionManager } from '../../shared-kernel/public-api';
 import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { PatientRepository } from '../../patients/public-api';
 import { assertValidQuantity, assertValidReason, professionalActor } from '../domain/credit';
 import type { CreditLot } from '../domain/credit';
@@ -17,6 +19,9 @@ export class ManualAdjust {
     private readonly grant: GrantCredits,
     private readonly repo: CreditsRepository,
     private readonly patients: PatientRepository,
+    /** F4.1: a concessão e a trilha nascem na MESMA transação (aninhada junta). */
+    private readonly txm?: TransactionManager,
+    private readonly audit?: AuditRecorder,
   ) {}
 
   async execute(input: {
@@ -40,18 +45,37 @@ export class ManualAdjust {
       );
     }
 
-    const { lotId } = await this.grant.execute({
-      professionalId: input.actor.professionalId,
-      patientId: input.patientId,
-      origin: 'ADJUSTMENT',
-      quantity,
-      reason: input.reason,
-      actor: professionalActor(input.actor.professionalId),
-      expiresAt: input.expiresAt ?? null,
-    });
+    // Captura ANTES da closure: o narrowing de `professionalId` não atravessa callbacks.
+    const professionalId = input.actor.professionalId;
+    const run = async (): Promise<{ lot: CreditLot }> => {
+      const { lotId } = await this.grant.execute({
+        professionalId,
+        patientId: input.patientId,
+        origin: 'ADJUSTMENT',
+        quantity,
+        reason: input.reason,
+        actor: professionalActor(professionalId),
+        expiresAt: input.expiresAt ?? null,
+      });
 
-    const lot = await this.repo.findLotById(lotId);
-    if (!lot) throw new ValidationError('LOT_NOT_FOUND', 'Lote não encontrado após concessão.');
-    return { lot };
+      const lot = await this.repo.findLotById(lotId);
+      if (!lot) throw new ValidationError('LOT_NOT_FOUND', 'Lote não encontrado após concessão.');
+
+      await this.audit?.record({
+        professionalId,
+        actor: { kind: 'professional', id: input.actor.userId, role: input.actor.role },
+        action: 'credits.lot.adjusted',
+        entityType: 'credit_lot',
+        entityId: lot.id,
+        after: {
+          quantity,
+          reason: input.reason,
+          expiresAt: input.expiresAt?.toISOString() ?? null,
+          patientId: input.patientId,
+        },
+      });
+      return { lot };
+    };
+    return this.txm ? this.txm.run(run, { tenantId: professionalId }) : run();
   }
 }

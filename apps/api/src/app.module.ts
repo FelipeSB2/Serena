@@ -23,6 +23,12 @@ import { PaymentsModule } from './modules/payments/public-api';
 import { CreditsModule } from './modules/credits/public-api';
 import { PurchasesModule } from './modules/purchases/public-api';
 import {
+  AuditModule,
+  registerAuditJobEventHandlers,
+  AUDIT_TOKENS,
+} from './modules/audit/public-api';
+import type { AuditRecorder } from './modules/audit/public-api';
+import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
   NOTIFICATION_TOKENS,
@@ -65,6 +71,8 @@ const PURCHASE_EMAIL_HANDLERS = Symbol('PurchaseEmailHandlersRegistration');
 const PATIENT_INVITE_HANDLER = Symbol('PatientInviteHandlerRegistration');
 /** Registros dos consumidores de eventos de agendamento (F3.4 — e-mails de sessão). */
 const APPOINTMENT_EMAIL_HANDLERS = Symbol('AppointmentEmailHandlersRegistration');
+/** F4.1: consumidores de eventos de JOB com efeito financeiro (trilha de auditoria). */
+const AUDIT_JOB_EVENT_HANDLERS = Symbol('AuditJobEventHandlersRegistration');
 
 /**
  * F1.4 (D-F1.4-5): adapters das portas estruturais identity ↔ professionals. Ambos são
@@ -152,6 +160,16 @@ export class AppModule {
     const providers: Provider[] = [
       patientDirectoryProvider(),
       professionalTimezoneProvider(),
+      {
+        // F4.1: trilha de auditoria dos eventos de JOB (expiração de lotes,
+        // expiração/aviso de compras) — ator system, source 'job'.
+        provide: AUDIT_JOB_EVENT_HANDLERS,
+        inject: [TOKENS.EVENT_HANDLER_REGISTRY, AUDIT_TOKENS.RECORDER],
+        useFactory: (registry: EventHandlerRegistry, audit: AuditRecorder) => {
+          registerAuditJobEventHandlers(registry, audit);
+          return true;
+        },
+      },
       {
         // Ponte estrutural identity → notifications (ADR-0005 §7): o diretório de
         // destinatários é o repositório do identity; notifications não importa identity.
@@ -384,6 +402,7 @@ export class AppModule {
         PurchasesModule.register({
           pendingExpiryDays: config.purchasePendingExpiryDays,
         }),
+        AuditModule.register(),
       ],
       providers,
     };

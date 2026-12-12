@@ -5,6 +5,8 @@ import type {
   TransactionManager,
 } from '../../shared-kernel/public-api';
 import { ConflictError, NotFoundError } from '../../shared-kernel/public-api';
+import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { PatientView } from './get-patient';
 import { GetPatient } from './get-patient';
 import type { PatientRepository } from './ports';
@@ -25,6 +27,8 @@ export class SetPatientStatus {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
   private async transition(
@@ -32,6 +36,7 @@ export class SetPatientStatus {
     expectedVersion: number,
     target: 'ACTIVE' | 'INACTIVE',
     eventType: string,
+    actor?: Actor,
   ): Promise<PatientView> {
     return this.txm.run(async () => {
       const current = await this.repo.findById(patientId);
@@ -62,15 +67,27 @@ export class SetPatientStatus {
           },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: updated.professionalId,
+        actor: actor
+          ? { kind: 'professional', id: actor.userId, role: actor.role }
+          : { kind: 'system' },
+        action:
+          target === 'INACTIVE' ? 'patients.patient.deactivated' : 'patients.patient.reactivated',
+        entityType: 'patient',
+        entityId: patientId,
+        before: { status: current.status },
+        after: { status: target },
+      });
       return this.getPatient.viewOf(updated);
     });
   }
 
-  deactivate(patientId: string, expectedVersion: number): Promise<PatientView> {
-    return this.transition(patientId, expectedVersion, 'INACTIVE', PATIENT_DEACTIVATED);
+  deactivate(patientId: string, expectedVersion: number, actor?: Actor): Promise<PatientView> {
+    return this.transition(patientId, expectedVersion, 'INACTIVE', PATIENT_DEACTIVATED, actor);
   }
 
-  reactivate(patientId: string, expectedVersion: number): Promise<PatientView> {
-    return this.transition(patientId, expectedVersion, 'ACTIVE', PATIENT_REACTIVATED);
+  reactivate(patientId: string, expectedVersion: number, actor?: Actor): Promise<PatientView> {
+    return this.transition(patientId, expectedVersion, 'ACTIVE', PATIENT_REACTIVATED, actor);
   }
 }

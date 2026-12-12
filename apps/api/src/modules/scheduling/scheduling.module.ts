@@ -27,6 +27,8 @@ import {
   ReleaseCredits,
   ReserveCredits,
 } from '../credits/public-api';
+import type { AuditRecorder } from '../audit/public-api';
+import { AUDIT_TOKENS } from '../audit/public-api';
 import { BookAppointment } from './application/book-appointment';
 import { RescheduleAppointment } from './application/reschedule-appointment';
 import { CancelAppointment } from './application/cancel-appointment';
@@ -322,6 +324,7 @@ export class SchedulingModule {
           TOKENS.TRANSACTION_MANAGER,
           TOKENS.EVENT_PUBLISHER,
           TOKENS.EVENT_FACTORY,
+          AUDIT_TOKENS.RECORDER,
         ],
         useFactory: (
           repo: SchedulingRepository,
@@ -334,6 +337,7 @@ export class SchedulingModule {
           txm: TransactionManager,
           publisher: EventPublisher,
           events: EventFactory,
+          audit: AuditRecorder,
         ) =>
           new CorrectStatus(
             repo,
@@ -347,6 +351,7 @@ export class SchedulingModule {
             publisher,
             events,
             graceDays,
+            audit,
           ),
       },
       {

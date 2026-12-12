@@ -6,6 +6,8 @@ import type {
   TransactionManager,
 } from '../../shared-kernel/public-api';
 import { ValidationError } from '../../shared-kernel/public-api';
+import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { TimeOff } from '../domain/availability';
 import type { AvailabilityRepository } from './ports';
 
@@ -39,14 +41,19 @@ export class CreateTimeOff {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
-  async execute(input: {
-    professionalId: string;
-    startsOn: string;
-    endsOn: string;
-    reason: string;
-  }): Promise<TimeOff> {
+  async execute(
+    input: {
+      professionalId: string;
+      startsOn: string;
+      endsOn: string;
+      reason: string;
+    },
+    actor?: Actor,
+  ): Promise<TimeOff> {
     parseLocalDate(input.startsOn);
     parseLocalDate(input.endsOn);
     if (input.endsOn < input.startsOn) {
@@ -79,6 +86,17 @@ export class CreateTimeOff {
           { tenantId: input.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: input.professionalId,
+        actor: actor
+          ? { kind: 'professional', id: actor.userId, role: actor.role }
+          : { kind: 'system' },
+        action: 'availability.time-off.created',
+        entityType: 'time_off',
+        entityId: created.id,
+        after: { startsOn: created.startsOn, endsOn: created.endsOn },
+        reason,
+      });
       return created;
     });
   }

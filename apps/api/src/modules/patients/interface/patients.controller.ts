@@ -190,6 +190,7 @@ export class PatientsController {
     const updated = await this.setPatientStatus.deactivate(
       patient.id,
       body.expectedVersion ?? patient.version,
+      actor,
     );
     return { patient: updated };
   }
@@ -212,6 +213,7 @@ export class PatientsController {
     const updated = await this.setPatientStatus.reactivate(
       patient.id,
       body.expectedVersion ?? patient.version,
+      actor,
     );
     return { patient: updated };
   }

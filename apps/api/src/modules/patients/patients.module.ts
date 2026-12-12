@@ -15,6 +15,8 @@ import { GetPatient } from './application/get-patient';
 import { RegisterPatient } from './application/register-patient';
 import type { AccountDirectory } from './application/register-patient';
 import { SetPatientStatus } from './application/set-patient-status';
+import type { AuditRecorder } from '../audit/public-api';
+import { AUDIT_TOKENS } from '../audit/public-api';
 import { UpdatePatient } from './application/update-patient';
 import type { FieldCipher, PatientRepository } from './application/ports';
 import { AesGcmFieldCipher } from './infrastructure/field-cipher';
@@ -128,6 +130,7 @@ export class PatientsModule {
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.EVENT_PUBLISHER,
             TOKENS.EVENT_FACTORY,
+            AUDIT_TOKENS.RECORDER,
           ],
           useFactory: (
             repo: PatientRepository,
@@ -136,7 +139,8 @@ export class PatientsModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
-          ) => new SetPatientStatus(repo, getPatient, clock, txm, publisher, events),
+            audit: AuditRecorder,
+          ) => new SetPatientStatus(repo, getPatient, clock, txm, publisher, events, audit),
         },
       ],
       exports: [PATIENTS_TOKENS.REPOSITORY, PATIENTS_TOKENS.GET],

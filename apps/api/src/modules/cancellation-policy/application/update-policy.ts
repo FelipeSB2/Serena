@@ -4,6 +4,8 @@ import type {
   EventPublisher,
   TransactionManager,
 } from '../../shared-kernel/public-api';
+import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { CancellationPolicy, PolicyUpdateInput } from '../domain/policy';
 import { defaultPolicyFor, validatePolicyUpdate } from '../domain/policy';
 import type { CancellationPolicyRepository } from './ports';
@@ -22,12 +24,17 @@ export class UpdatePolicy {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
-  async execute(input: {
-    professionalId: string;
-    patch: PolicyUpdateInput;
-  }): Promise<CancellationPolicy> {
+  async execute(
+    input: {
+      professionalId: string;
+      patch: PolicyUpdateInput;
+    },
+    actor?: Actor,
+  ): Promise<CancellationPolicy> {
     return this.txm.run(async () => {
       const current =
         (await this.repo.find(input.professionalId)) ?? defaultPolicyFor(input.professionalId);
@@ -40,6 +47,31 @@ export class UpdatePolicy {
           { tenantId: input.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: input.professionalId,
+        actor: actor
+          ? { kind: 'professional', id: actor.userId, role: actor.role }
+          : { kind: 'system' },
+        action: 'cancellation-policy.updated',
+        entityType: 'cancellation_policy',
+        entityId: input.professionalId,
+        before: {
+          version: current.version,
+          windowHours: current.windowHours,
+          lateCancelOutcome: current.lateCancelOutcome,
+          noShowOutcome: current.noShowOutcome,
+          adminCancelOutcome: current.adminCancelOutcome,
+          rescheduleWindowHours: current.rescheduleWindowHours,
+        },
+        after: {
+          version: saved.version,
+          windowHours: saved.windowHours,
+          lateCancelOutcome: saved.lateCancelOutcome,
+          noShowOutcome: saved.noShowOutcome,
+          adminCancelOutcome: saved.adminCancelOutcome,
+          rescheduleWindowHours: saved.rescheduleWindowHours,
+        },
+      });
       return saved;
     });
   }

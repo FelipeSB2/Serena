@@ -9,6 +9,8 @@ import type {
   TransactionManager,
 } from '../shared-kernel/public-api';
 import { UpdatePolicy } from './application/update-policy';
+import type { AuditRecorder } from '../audit/public-api';
+import { AUDIT_TOKENS } from '../audit/public-api';
 import type { CancellationPolicyRepository } from './application/ports';
 import { PgCancellationPolicyRepository } from './infrastructure/pg-cancellation-policy-repository';
 import { CancellationPolicyController } from './interface/cancellation-policy.controller';
@@ -37,6 +39,7 @@ export class CancellationPolicyModule {
           TOKENS.TRANSACTION_MANAGER,
           TOKENS.EVENT_PUBLISHER,
           TOKENS.EVENT_FACTORY,
+          AUDIT_TOKENS.RECORDER,
         ],
         useFactory: (
           repo: CancellationPolicyRepository,
@@ -44,7 +47,8 @@ export class CancellationPolicyModule {
           txm: TransactionManager,
           publisher: EventPublisher,
           events: EventFactory,
-        ) => new UpdatePolicy(repo, clock, txm, publisher, events),
+          audit: AuditRecorder,
+        ) => new UpdatePolicy(repo, clock, txm, publisher, events, audit),
       },
     ];
 

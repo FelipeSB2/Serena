@@ -13,6 +13,7 @@ import {
 } from '../../shared-kernel/public-api';
 import type { PatientRepository } from '../../patients/public-api';
 import type { CompensateCredits, ConsumeCredits, ReleaseCredits } from '../../credits/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { Appointment, AppointmentStatus } from '../domain/appointment';
 import { APPOINTMENT_CORRECTED } from './events';
 import type { AppointmentCorrectedPayload } from './events';
@@ -61,6 +62,8 @@ export class CorrectStatus {
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
     private readonly graceDays: number,
+    /** F4.1: trilha de auditoria da correção administrativa (D-08). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
   async execute(input: {
@@ -196,6 +199,16 @@ export class CorrectStatus {
           { tenantId: appointment.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: appointment.professionalId,
+        actor: { kind: 'professional', id: input.actor.userId, role: input.actor.role },
+        action: 'scheduling.appointment.corrected',
+        entityType: 'appointment',
+        entityId: appointment.id,
+        before: { status: appointment.status, creditState: current },
+        after: { status: input.toStatus, creditOutcome },
+        reason,
+      });
       return row;
     });
     return { appointment: updated, creditOutcome: null };

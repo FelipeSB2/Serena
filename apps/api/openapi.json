@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serena API",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). Não descreve as rotas HTML (/ , /app, /admin) nem as ferramentas de sandbox (dev). Artefato gerado por `pnpm --filter @serena/api export:openapi` — o CI compara com o commitado."
   },
   "servers": [
@@ -51,6 +51,10 @@
     {
       "name": "scheduling",
       "description": "Agendamentos, remarcação e desfechos (F3.3)."
+    },
+    {
+      "name": "audit",
+      "description": "Trilha imutável de ações administrativas com cadeia de hash (F4.1)."
     },
     {
       "name": "platform",
@@ -1874,6 +1878,140 @@
           "origin",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "AuditListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string"
+                },
+                "actorKind": {
+                  "type": "string",
+                  "enum": [
+                    "professional",
+                    "patient",
+                    "system"
+                  ]
+                },
+                "actorId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "role": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "entityType": {
+                  "type": "string"
+                },
+                "entityId": {
+                  "type": "string"
+                },
+                "before": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "after": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "use-case",
+                    "job"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "occurredAt",
+                "actorKind",
+                "actorId",
+                "role",
+                "action",
+                "entityType",
+                "entityId",
+                "before",
+                "after",
+                "reason",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextBefore"
+        ],
+        "additionalProperties": false
+      },
+      "AuditChainResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "checked": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "brokenAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brokenWhy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "checked",
+          "brokenAt",
+          "brokenWhy"
         ],
         "additionalProperties": false
       },
@@ -6200,6 +6338,131 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AppointmentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/audit": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Trilha de auditoria do tenant (mais recente primeiro, cursor nextBefore).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "description": "Itens por página (default 50)."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Cursor: occurred_at estritamente anterior."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Início inclusive."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Fim inclusive."
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filtra por entidade."
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filtra por código estável (ex.: payments.payment.confirmed)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/audit/chain": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Verificação da cadeia de hash (detecção de edição/exclusão/reordenação).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditChainResponse"
                 }
               }
             }

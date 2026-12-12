@@ -74,7 +74,7 @@ export class CancellationPolicyController {
     const actor = req.actor!;
     const professionalId = requireProfessionalId(actor);
     const patch = parseOrThrow(policyBody, raw);
-    const saved = await this.updatePolicy.execute({ professionalId, patch });
+    const saved = await this.updatePolicy.execute({ professionalId, patch }, actor);
     return { policy: view(saved) };
   }
 }

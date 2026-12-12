@@ -128,7 +128,7 @@ export class AvailabilityController {
     const actor = req.actor!;
     const professionalId = requireProfessionalId(actor);
     const body = parseOrThrow(rulesBody, raw);
-    const saved = await this.putRules.execute({ professionalId, rules: body.rules });
+    const saved = await this.putRules.execute({ professionalId, rules: body.rules }, actor);
     return { items: saved.map(ruleView) };
   }
 
@@ -149,7 +149,7 @@ export class AvailabilityController {
     const actor = req.actor!;
     const professionalId = requireProfessionalId(actor);
     const body = parseOrThrow(settingsBody, raw);
-    const saved = await this.putSettings.execute({ professionalId, settings: body });
+    const saved = await this.putSettings.execute({ professionalId, settings: body }, actor);
     return { settings: settingsView(saved) };
   }
 
@@ -160,7 +160,7 @@ export class AvailabilityController {
     const actor = req.actor!;
     const professionalId = requireProfessionalId(actor);
     const body = parseOrThrow(timeOffBody, raw);
-    const created = await this.createTimeOff.execute({ professionalId, ...body });
+    const created = await this.createTimeOff.execute({ professionalId, ...body }, actor);
     return {
       timeOff: {
         id: created.id,
@@ -178,7 +178,7 @@ export class AvailabilityController {
     const actor = req.actor!;
     const professionalId = requireProfessionalId(actor);
     const body = parseOrThrow(blockBody, raw);
-    const { block, conflicts } = await this.createBlock.execute({ professionalId, ...body });
+    const { block, conflicts } = await this.createBlock.execute({ professionalId, ...body }, actor);
     return {
       block: {
         id: block.id,

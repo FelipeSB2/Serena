@@ -4,6 +4,8 @@ import type {
   EventPublisher,
   TransactionManager,
 } from '../../shared-kernel/public-api';
+import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { AvailabilitySettings } from '../domain/availability';
 import { resolveSettings } from '../domain/availability';
 import type { AvailabilityRepository } from './ports';
@@ -23,12 +25,17 @@ export class PutSettings {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
-  async execute(input: {
-    professionalId: string;
-    settings: Partial<AvailabilitySettings>;
-  }): Promise<AvailabilitySettings> {
+  async execute(
+    input: {
+      professionalId: string;
+      settings: Partial<AvailabilitySettings>;
+    },
+    actor?: Actor,
+  ): Promise<AvailabilitySettings> {
     const resolved = resolveSettings(input.settings);
     return this.txm.run(async () => {
       const saved = await this.repo.upsertSettings(
@@ -43,6 +50,16 @@ export class PutSettings {
           { tenantId: input.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: input.professionalId,
+        actor: actor
+          ? { kind: 'professional', id: actor.userId, role: actor.role }
+          : { kind: 'system' },
+        action: 'availability.settings.changed',
+        entityType: 'availability_settings',
+        entityId: input.professionalId,
+        after: { ...saved },
+      });
       return saved;
     });
   }

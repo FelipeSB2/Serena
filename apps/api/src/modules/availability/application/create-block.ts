@@ -6,6 +6,8 @@ import type {
   TransactionManager,
 } from '../../shared-kernel/public-api';
 import { ValidationError } from '../../shared-kernel/public-api';
+import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { Block } from '../domain/availability';
 import type { AvailabilityRepository, ScheduledIntervals } from './ports';
 
@@ -34,14 +36,19 @@ export class CreateBlock {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
-  async execute(input: {
-    professionalId: string;
-    startsAt: string;
-    endsAt: string;
-    reason: string;
-  }): Promise<{ block: Block; conflicts: BlockConflict[] }> {
+  async execute(
+    input: {
+      professionalId: string;
+      startsAt: string;
+      endsAt: string;
+      reason: string;
+    },
+    actor?: Actor,
+  ): Promise<{ block: Block; conflicts: BlockConflict[] }> {
     const startsAt = new Date(input.startsAt);
     const endsAt = new Date(input.endsAt);
     if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {
@@ -85,6 +92,21 @@ export class CreateBlock {
           { tenantId: input.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: input.professionalId,
+        actor: actor
+          ? { kind: 'professional', id: actor.userId, role: actor.role }
+          : { kind: 'system' },
+        action: 'availability.block.created',
+        entityType: 'block',
+        entityId: block.id,
+        after: {
+          startsAt: block.startsAt.toISOString(),
+          endsAt: block.endsAt.toISOString(),
+          conflictCount: scheduledNow.length,
+        },
+        reason,
+      });
       return {
         block,
         conflicts: scheduledNow.map((s) => ({

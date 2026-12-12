@@ -6,6 +6,8 @@ import type {
   TransactionManager,
 } from '../../shared-kernel/public-api';
 import { ValidationError } from '../../shared-kernel/public-api';
+import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { WeeklyRule } from '../domain/availability';
 import { validateWeeklyRules } from '../domain/availability';
 import type { AvailabilityRepository } from './ports';
@@ -30,12 +32,17 @@ export class PutRules {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
-  async execute(input: {
-    professionalId: string;
-    rules: ReadonlyArray<{ weekday: number; startMinute: number; endMinute: number }>;
-  }): Promise<WeeklyRule[]> {
+  async execute(
+    input: {
+      professionalId: string;
+      rules: ReadonlyArray<{ weekday: number; startMinute: number; endMinute: number }>;
+    },
+    actor?: Actor,
+  ): Promise<WeeklyRule[]> {
     if (input.rules.length > 70) {
       // 7 dias × 10 janelas — teto generoso contra payloads abusivos.
       throw new ValidationError('TOO_MANY_RULES', 'Conjunto de regras grande demais.');
@@ -54,6 +61,17 @@ export class PutRules {
           { tenantId: input.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: input.professionalId,
+        actor: actor
+          ? { kind: 'professional', id: actor.userId, role: actor.role }
+          : { kind: 'system' },
+        action: 'availability.rules.replaced',
+        entityType: 'availability_rules',
+        entityId: input.professionalId,
+        before: { ruleCount: withIds.length },
+        after: { ruleCount: saved.length },
+      });
       return saved;
     });
   }

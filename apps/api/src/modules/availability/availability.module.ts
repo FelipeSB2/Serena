@@ -13,6 +13,8 @@ import type { PatientRepository } from '../patients/public-api';
 import { PgPatientsRepository } from '../patients/public-api';
 import { PgProfessionalsRepository } from '../professionals/public-api';
 import { PutRules } from './application/put-rules';
+import type { AuditRecorder } from '../audit/public-api';
+import { AUDIT_TOKENS } from '../audit/public-api';
 import { PutSettings } from './application/put-settings';
 import { CreateTimeOff } from './application/create-time-off';
 import { CreateBlock } from './application/create-block';
@@ -70,6 +72,7 @@ export class AvailabilityModule {
           TOKENS.TRANSACTION_MANAGER,
           TOKENS.EVENT_PUBLISHER,
           TOKENS.EVENT_FACTORY,
+          AUDIT_TOKENS.RECORDER,
         ],
         useFactory: (
           repo: AvailabilityRepository,
@@ -78,7 +81,8 @@ export class AvailabilityModule {
           txm: TransactionManager,
           publisher: EventPublisher,
           events: EventFactory,
-        ) => new PutRules(repo, ids, clock, txm, publisher, events),
+          audit: AuditRecorder,
+        ) => new PutRules(repo, ids, clock, txm, publisher, events, audit),
       },
       {
         provide: AVAILABILITY_TOKENS.PUT_SETTINGS,
@@ -88,6 +92,7 @@ export class AvailabilityModule {
           TOKENS.TRANSACTION_MANAGER,
           TOKENS.EVENT_PUBLISHER,
           TOKENS.EVENT_FACTORY,
+          AUDIT_TOKENS.RECORDER,
         ],
         useFactory: (
           repo: AvailabilityRepository,
@@ -95,7 +100,8 @@ export class AvailabilityModule {
           txm: TransactionManager,
           publisher: EventPublisher,
           events: EventFactory,
-        ) => new PutSettings(repo, clock, txm, publisher, events),
+          audit: AuditRecorder,
+        ) => new PutSettings(repo, clock, txm, publisher, events, audit),
       },
       {
         provide: AVAILABILITY_TOKENS.CREATE_TIME_OFF,
@@ -106,6 +112,7 @@ export class AvailabilityModule {
           TOKENS.TRANSACTION_MANAGER,
           TOKENS.EVENT_PUBLISHER,
           TOKENS.EVENT_FACTORY,
+          AUDIT_TOKENS.RECORDER,
         ],
         useFactory: (
           repo: AvailabilityRepository,
@@ -114,7 +121,8 @@ export class AvailabilityModule {
           txm: TransactionManager,
           publisher: EventPublisher,
           events: EventFactory,
-        ) => new CreateTimeOff(repo, ids, clock, txm, publisher, events),
+          audit: AuditRecorder,
+        ) => new CreateTimeOff(repo, ids, clock, txm, publisher, events, audit),
       },
       {
         provide: AVAILABILITY_TOKENS.CREATE_BLOCK,
@@ -126,6 +134,7 @@ export class AvailabilityModule {
           TOKENS.TRANSACTION_MANAGER,
           TOKENS.EVENT_PUBLISHER,
           TOKENS.EVENT_FACTORY,
+          AUDIT_TOKENS.RECORDER,
         ],
         useFactory: (
           repo: AvailabilityRepository,
@@ -135,7 +144,8 @@ export class AvailabilityModule {
           txm: TransactionManager,
           publisher: EventPublisher,
           events: EventFactory,
-        ) => new CreateBlock(repo, scheduled, ids, clock, txm, publisher, events),
+          audit: AuditRecorder,
+        ) => new CreateBlock(repo, scheduled, ids, clock, txm, publisher, events, audit),
       },
       {
         provide: AVAILABILITY_TOKENS.GET_SLOTS,

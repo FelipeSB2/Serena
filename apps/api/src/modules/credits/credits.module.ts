@@ -21,6 +21,8 @@ import { ConsumeCredits } from './application/consume-credits';
 import { CompensateCredits } from './application/compensate-credits';
 import { GetBalance, GetHistory } from './application/get-balance';
 import { ManualAdjust } from './application/manual-adjust';
+import type { AuditRecorder } from '../audit/public-api';
+import { AUDIT_TOKENS } from '../audit/public-api';
 import { ExpireDueLots } from './application/expire-due-lots';
 import type { CreditsRepository } from './application/ports';
 import { PgCreditsRepository } from './infrastructure/pg-credits-repository';
@@ -99,9 +101,20 @@ export class CreditsModule {
       },
       {
         provide: CREDITS_TOKENS.ADJUST,
-        inject: [CREDITS_TOKENS.GRANT, CREDITS_TOKENS.REPOSITORY, 'CREDITS_PATIENTS'],
-        useFactory: (grant: GrantCredits, repo: CreditsRepository, patients: PatientRepository) =>
-          new ManualAdjust(grant, repo, patients),
+        inject: [
+          CREDITS_TOKENS.GRANT,
+          CREDITS_TOKENS.REPOSITORY,
+          'CREDITS_PATIENTS',
+          TOKENS.TRANSACTION_MANAGER,
+          AUDIT_TOKENS.RECORDER,
+        ],
+        useFactory: (
+          grant: GrantCredits,
+          repo: CreditsRepository,
+          patients: PatientRepository,
+          txm: TransactionManager,
+          audit: AuditRecorder,
+        ) => new ManualAdjust(grant, repo, patients, txm, audit),
       },
       {
         provide: CREDITS_TOKENS.EXPIRE_DUE,

@@ -6,6 +6,7 @@ import type {
 } from '../../shared-kernel/public-api';
 import { NotFoundError, RuleViolationError, ValidationError } from '../../shared-kernel/public-api';
 import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { ProfessionalRepository } from '../../professionals/public-api';
 import {
   assertValidPrice,
@@ -33,6 +34,8 @@ export class UpdateTemplate {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
   async update(input: {
@@ -69,7 +72,12 @@ export class UpdateTemplate {
     }
 
     return this.txm.run(async () => {
-      await loadOwnTemplate(this.repo, this.professionals, input.actor, input.templateId);
+      const before = await loadOwnTemplate(
+        this.repo,
+        this.professionals,
+        input.actor,
+        input.templateId,
+      );
       const updated = await this.repo.updateFields(
         input.templateId,
         input.expectedVersion,
@@ -92,6 +100,21 @@ export class UpdateTemplate {
           { tenantId: updated.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: updated.professionalId,
+        actor: { kind: 'professional', id: input.actor.userId, role: input.actor.role },
+        action: 'catalog.template.updated',
+        entityType: 'package_template',
+        entityId: updated.id,
+        before: {
+          name: before.name,
+          sessions: before.sessions,
+          sessionDurationMin: before.sessionDurationMin,
+          totalPriceCents: before.totalPriceCents,
+          validityDays: before.validityDays,
+        },
+        after: patch,
+      });
       return { template: toPackageTerms(updated) };
     });
   }
@@ -135,6 +158,16 @@ export class UpdateTemplate {
           { tenantId: updated.professionalId },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: updated.professionalId,
+        actor: { kind: 'professional', id: input.actor.userId, role: input.actor.role },
+        action:
+          input.target === 'ACTIVE' ? 'catalog.template.activated' : 'catalog.template.deactivated',
+        entityType: 'package_template',
+        entityId: updated.id,
+        before: { status: current.status },
+        after: { status: input.target },
+      });
       return { template: toPackageTerms(updated) };
     });
   }

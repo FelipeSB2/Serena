@@ -11,6 +11,8 @@ import type {
 } from '../shared-kernel/public-api';
 import type { ProfessionalRepository } from '../professionals/public-api';
 import { PgProfessionalsRepository } from '../professionals/public-api';
+import type { AuditRecorder } from '../audit/public-api';
+import { AUDIT_TOKENS } from '../audit/public-api';
 import { CreateTemplate } from './application/create-template';
 import { ListTemplates } from './application/list-templates';
 import { UpdateTemplate } from './application/update-template';
@@ -45,6 +47,7 @@ export class CatalogModule {
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.EVENT_PUBLISHER,
             TOKENS.EVENT_FACTORY,
+            AUDIT_TOKENS.RECORDER,
           ],
           useFactory: (
             repo: CatalogRepository,
@@ -54,9 +57,19 @@ export class CatalogModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
+            audit: AuditRecorder,
           ) => {
             const professionals: ProfessionalRepository = new PgProfessionalsRepository(db);
-            return new CreateTemplate(repo, professionals, ids, clock, txm, publisher, events);
+            return new CreateTemplate(
+              repo,
+              professionals,
+              ids,
+              clock,
+              txm,
+              publisher,
+              events,
+              audit,
+            );
           },
         },
         {
@@ -68,6 +81,7 @@ export class CatalogModule {
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.EVENT_PUBLISHER,
             TOKENS.EVENT_FACTORY,
+            AUDIT_TOKENS.RECORDER,
           ],
           useFactory: (
             repo: CatalogRepository,
@@ -76,9 +90,10 @@ export class CatalogModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
+            audit: AuditRecorder,
           ) => {
             const professionals: ProfessionalRepository = new PgProfessionalsRepository(db);
-            return new UpdateTemplate(repo, professionals, clock, txm, publisher, events);
+            return new UpdateTemplate(repo, professionals, clock, txm, publisher, events, audit);
           },
         },
         {

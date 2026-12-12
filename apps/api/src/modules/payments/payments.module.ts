@@ -11,6 +11,8 @@ import type {
 } from '../shared-kernel/public-api';
 import type { PatientRepository } from '../patients/public-api';
 import { PgPatientsRepository } from '../patients/public-api';
+import { AUDIT_TOKENS } from '../audit/public-api';
+import type { AuditRecorder } from '../audit/public-api';
 import { CreatePayment } from './application/create-payment';
 import { ConfirmPayment } from './application/confirm-payment';
 import { RejectPayment } from './application/reject-payment';
@@ -72,6 +74,7 @@ export class PaymentsModule {
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.EVENT_PUBLISHER,
             TOKENS.EVENT_FACTORY,
+            AUDIT_TOKENS.RECORDER,
           ],
           useFactory: (
             repo: PaymentsRepository,
@@ -79,7 +82,8 @@ export class PaymentsModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
-          ) => new ConfirmPayment(repo, clock, txm, publisher, events),
+            audit: AuditRecorder,
+          ) => new ConfirmPayment(repo, clock, txm, publisher, events, audit),
         },
         {
           provide: PAYMENTS_TOKENS.REJECT,
@@ -89,6 +93,7 @@ export class PaymentsModule {
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.EVENT_PUBLISHER,
             TOKENS.EVENT_FACTORY,
+            AUDIT_TOKENS.RECORDER,
           ],
           useFactory: (
             repo: PaymentsRepository,
@@ -96,7 +101,8 @@ export class PaymentsModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
-          ) => new RejectPayment(repo, clock, txm, publisher, events),
+            audit: AuditRecorder,
+          ) => new RejectPayment(repo, clock, txm, publisher, events, audit),
         },
         {
           provide: PAYMENTS_TOKENS.CANCEL,
@@ -106,6 +112,7 @@ export class PaymentsModule {
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.EVENT_PUBLISHER,
             TOKENS.EVENT_FACTORY,
+            AUDIT_TOKENS.RECORDER,
           ],
           useFactory: (
             repo: PaymentsRepository,
@@ -113,7 +120,8 @@ export class PaymentsModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
-          ) => new CancelPayment(repo, clock, txm, publisher, events),
+            audit: AuditRecorder,
+          ) => new CancelPayment(repo, clock, txm, publisher, events, audit),
         },
         {
           provide: PAYMENTS_TOKENS.REFUND,
@@ -123,6 +131,7 @@ export class PaymentsModule {
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.EVENT_PUBLISHER,
             TOKENS.EVENT_FACTORY,
+            AUDIT_TOKENS.RECORDER,
           ],
           useFactory: (
             repo: PaymentsRepository,
@@ -130,7 +139,8 @@ export class PaymentsModule {
             txm: TransactionManager,
             publisher: EventPublisher,
             events: EventFactory,
-          ) => new RefundPayment(repo, clock, txm, publisher, events),
+            audit: AuditRecorder,
+          ) => new RefundPayment(repo, clock, txm, publisher, events, audit),
         },
         {
           provide: PAYMENTS_TOKENS.LIST,

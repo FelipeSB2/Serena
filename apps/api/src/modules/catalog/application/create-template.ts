@@ -7,6 +7,7 @@ import type {
 } from '../../shared-kernel/public-api';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared-kernel/public-api';
 import type { Actor } from '../../identity/public-api';
+import type { AuditRecorder } from '../../audit/public-api';
 import type { ProfessionalRepository } from '../../professionals/public-api';
 import { GetProfessional } from '../../professionals/public-api';
 import {
@@ -62,6 +63,8 @@ export class CreateTemplate {
     private readonly txm: TransactionManager,
     private readonly publisher: EventPublisher,
     private readonly events: EventFactory,
+    /** F4.1: trilha de auditoria (opcional). */
+    private readonly audit?: AuditRecorder,
   ) {}
 
   async execute(input: {
@@ -117,6 +120,21 @@ export class CreateTemplate {
           { tenantId: professional.id },
         ),
       ]);
+      await this.audit?.record({
+        professionalId: professional.id,
+        actor: { kind: 'professional', id: input.actor.userId, role: input.actor.role },
+        action: 'catalog.template.created',
+        entityType: 'package_template',
+        entityId: templateId,
+        after: {
+          name,
+          sessions,
+          sessionDurationMin,
+          totalPriceCents,
+          validityDays,
+          status: 'ACTIVE',
+        },
+      });
       return { templateId, terms: toPackageTerms(template!) };
     });
   }
