@@ -21,6 +21,7 @@ import { ConfirmedScreen } from './routes/confirmed';
 import { HistoryScreen } from './routes/history';
 import { PackagesScreen } from './routes/packages';
 import { ProfileScreen } from './routes/profile';
+import { ReflectionsScreen } from './routes/reflections';
 
 function Redirect({ to }: { to: string }) {
   const navigate = useNavigate();
@@ -137,6 +138,16 @@ const packagesRoute = createRoute({
   ),
 });
 
+const reflectionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/reflexoes',
+  component: () => (
+    <RequireAuth>
+      <ReflectionsScreen />
+    </RequireAuth>
+  ),
+});
+
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/perfil',
@@ -174,8 +185,19 @@ const routeTree = rootRoute.addChildren([
   confirmedRoute,
   historyRoute,
   packagesRoute,
+  reflectionsRoute,
   profileRoute,
   notFoundRoute,
 ]);
 
-export const router = createRouter({ routeTree, basepath: '/app' });
+/*
+ * defaultViewTransition (plano de experiência §3 — morphing entre telas):
+ * troca de rota encapsulada em document.startViewTransition; o CSS do design
+ * system (::view-transition-*) aplica o “brotar” orgânico. Com animações
+ * desligadas, html[data-anim="off"] zera a duração (troca instantânea).
+ */
+export const router = createRouter({
+  routeTree,
+  basepath: '/app',
+  defaultViewTransition: true,
+});

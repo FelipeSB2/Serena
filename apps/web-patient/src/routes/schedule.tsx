@@ -199,7 +199,7 @@ export function ScheduleScreen() {
                           selected
                             ? 'bg-primary text-white'
                             : disabled
-                              ? 'text-ink-muted/40'
+                              ? 'text-ink-muted/70'
                               : 'text-ink hover:bg-primary/8'
                         }`}
                       >

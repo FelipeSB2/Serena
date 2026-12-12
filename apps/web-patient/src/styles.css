@@ -3,3 +3,47 @@
 
 /* Tailwind v4: varre também os pacotes do workspace (fonte única de componentes). */
 @source "../../../packages/ui/src";
+
+/*
+ * Experiência Serena (plano de experiência §3 + §8):
+ * - .press-spring: o elemento "cede" ao toque e volta com física de mola
+ *   (curva com overshoot) — superfície macia, nunca seca.
+ * - Animações desligadas (preferência do usuário): view-transitions e a
+ *   classe de mola decaem para trocas instantâneas. prefers-reduced-motion
+ *   já é tratado globalmente no design system.
+ */
+.press-spring {
+  transition:
+    transform 0.42s var(--ease-spring),
+    background-color 0.2s ease-out,
+    color 0.2s ease-out,
+    box-shadow 0.3s ease-out,
+    opacity 0.2s ease-out;
+}
+
+@media (hover: hover) {
+  .press-spring:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.press-spring:active {
+  transform: scale(0.96);
+  transition-duration: 0.08s;
+}
+
+html[data-anim='off'] .press-spring,
+html[data-anim='off'] .press-spring:active {
+  transform: none;
+}
+
+html[data-anim='off'] ::view-transition-old(root),
+html[data-anim='off'] ::view-transition-new(root) {
+  animation: none;
+}
+
+/* Ondulação líquida precisa de contexto de recorte no elemento hospedeiro. */
+.ripple-host {
+  position: relative;
+  overflow: hidden;
+}

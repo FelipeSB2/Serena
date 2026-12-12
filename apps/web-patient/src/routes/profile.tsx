@@ -20,6 +20,7 @@ import {
   Input,
 } from '@serena/ui';
 import { useAuth } from '../auth';
+import { useExperience } from '../experience/settings';
 import {
   changePassword,
   fetchMyPatientProfile,
@@ -32,6 +33,7 @@ type TwoFaSetup = { secret: string; otpauthUrl: string };
 
 export function ProfileScreen() {
   const { user, reload } = useAuth();
+  const experience = useExperience();
 
   const profile = useQuery({ queryKey: ['my-patient-profile'], queryFn: fetchMyPatientProfile });
   const resend = useMutation({
@@ -229,6 +231,59 @@ export function ProfileScreen() {
           <Alert tone="error" className="mt-3">
             {prefsError}
           </Alert>
+        ) : null}
+      </Card>
+
+      {/* Experiência Serena (plano de experiência §8): animações, sons e tátil
+          são OPCIONAIS e configuráveis — o padrão é calmo (sons/tátil desligados). */}
+      <Card>
+        <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Experiência</p>
+        <label htmlFor="exp-animations" className="mt-3 flex items-center justify-between gap-3">
+          <span className="text-sm">
+            <span className="font-semibold text-ink">Animações</span>
+            <span className="block text-ink-muted">
+              Fundo líquido, transições e o jardim em movimento.
+            </span>
+          </span>
+          <input
+            id="exp-animations"
+            type="checkbox"
+            className="h-5 w-5 shrink-0 accent-primary"
+            checked={experience.settings.animations}
+            onChange={(e) => experience.update({ animations: e.target.checked })}
+          />
+        </label>
+        <label htmlFor="exp-sounds" className="mt-3 flex items-center justify-between gap-3">
+          <span className="text-sm">
+            <span className="font-semibold text-ink">Sons suaves</span>
+            <span className="block text-ink-muted">Toques curtos e discretos nas interações.</span>
+          </span>
+          <input
+            id="exp-sounds"
+            type="checkbox"
+            className="h-5 w-5 shrink-0 accent-primary"
+            checked={experience.settings.sounds}
+            onChange={(e) => experience.update({ sounds: e.target.checked })}
+          />
+        </label>
+        <label htmlFor="exp-haptics" className="mt-3 flex items-center justify-between gap-3">
+          <span className="text-sm">
+            <span className="font-semibold text-ink">Feedback tátil</span>
+            <span className="block text-ink-muted">Vibração leve (onde o aparelho suportar).</span>
+          </span>
+          <input
+            id="exp-haptics"
+            type="checkbox"
+            className="h-5 w-5 shrink-0 accent-primary"
+            checked={experience.settings.haptics}
+            onChange={(e) => experience.update({ haptics: e.target.checked })}
+          />
+        </label>
+        {experience.systemReducedMotion ? (
+          <p className="mt-3 rounded-2xl bg-lavender-soft/60 p-3 text-xs leading-relaxed text-ink/75">
+            Seu sistema está configurado para reduzir movimento — as animações seguem essa escolha
+            mesmo ligadas aqui.
+          </p>
         ) : null}
       </Card>
 

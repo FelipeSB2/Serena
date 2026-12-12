@@ -34,7 +34,7 @@ export function RegisterScreen() {
         <div className="flex justify-center">
           <Logo size="lg" />
         </div>
-        <div className="rounded-card bg-card p-6 shadow-soft">
+        <div className="rounded-card bg-glass-strong p-6 ring-glass shadow-lift">
           <h1 className="text-xl font-bold text-ink">Confira seu e-mail</h1>
           <p className="mt-2 text-sm text-ink-muted">
             Enviamos um link de verificação para <strong>{email}</strong>. Ele expira em breve —
@@ -61,7 +61,7 @@ export function RegisterScreen() {
 
       <form
         onSubmit={submit}
-        className="flex flex-col gap-4 rounded-card bg-card p-6 shadow-soft"
+        className="flex flex-col gap-4 rounded-card bg-glass-strong p-6 ring-glass shadow-lift shadow-lift"
         noValidate
       >
         {error ? <Alert tone="error">{error}</Alert> : null}

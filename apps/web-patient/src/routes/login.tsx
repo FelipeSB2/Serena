@@ -90,7 +90,7 @@ export function LoginScreen() {
         <p className="font-brand text-lg text-ink-muted">Cuidar de você também é importante</p>
       </div>
 
-      <div className="rounded-card bg-card p-6 shadow-soft">
+      <div className="rounded-card bg-glass-strong p-6 ring-glass shadow-lift">
         {step === 'credentials' ? (
           <form onSubmit={submitCredentials} className="flex flex-col gap-4" noValidate>
             <h1 className="text-xl font-bold text-ink">Entrar</h1>

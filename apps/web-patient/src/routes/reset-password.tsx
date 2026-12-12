@@ -35,7 +35,7 @@ export function ResetPasswordScreen() {
       <div className="flex justify-center">
         <Logo size="lg" />
       </div>
-      <div className="rounded-card bg-card p-6 shadow-soft">
+      <div className="rounded-card bg-glass-strong p-6 ring-glass shadow-lift">
         {done ? (
           <>
             <h1 className="text-xl font-bold text-primary">Senha redefinida!</h1>
