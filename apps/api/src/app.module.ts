@@ -19,9 +19,15 @@ import { AVAILABILITY_TOKENS } from './modules/availability/public-api';
 import { CancellationPolicyModule } from './modules/cancellation-policy/public-api';
 import { SchedulingModule } from './modules/scheduling/public-api';
 import { PgSchedulingRepository } from './modules/scheduling/public-api';
+import {
+  APPOINTMENT_COMPLETED,
+  APPOINTMENT_NO_SHOW,
+  PATIENT_OUT_OF_CREDITS,
+} from './modules/scheduling/public-api';
 import { PaymentsModule } from './modules/payments/public-api';
 import { CreditsModule } from './modules/credits/public-api';
 import { PurchasesModule } from './modules/purchases/public-api';
+import { PACKAGE_NEAR_EXPIRY } from './modules/purchases/public-api';
 import {
   AuditModule,
   registerAuditJobEventHandlers,
@@ -37,10 +43,18 @@ import {
   OnAppointmentAwaitingReschedule,
   OnAppointmentBooked,
   OnAppointmentCancelled,
+  OnAppointmentOutcome,
   OnAppointmentRescheduled,
   OnCancelAppointmentReminder,
   OnEmailVerificationRequested,
+  OnPackageNearExpiry,
   OnPasswordResetRequested,
+  OnPatientOutOfCredits,
+  OnProfessionalAppointmentBooked,
+  OnProfessionalAppointmentCancelled,
+  OnProfessionalAppointmentRescheduled,
+  OnProfessionalPurchaseActivated,
+  OnProfessionalPurchaseRequested,
   OnPurchaseActivated,
   OnPurchaseExpired,
   OnPurchasePendingExpiryWarning,
@@ -79,6 +93,8 @@ const PATIENT_INVITE_HANDLER = Symbol('PatientInviteHandlerRegistration');
 const APPOINTMENT_EMAIL_HANDLERS = Symbol('AppointmentEmailHandlersRegistration');
 /** F5.1: lembretes com send_at — agenda no book, troca na remarcação, cancela no cancelamento. */
 const APPOINTMENT_REMINDER_HANDLERS = Symbol('AppointmentReminderHandlersRegistration');
+/** F5.2: mapa operacional da spec §10 — lado profissional + saldo reduzido do paciente. */
+const SPEC10_OPERATIONAL_HANDLERS = Symbol('Spec10OperationalHandlersRegistration');
 /** F4.1: consumidores de eventos de JOB com efeito financeiro (trilha de auditoria). */
 const AUDIT_JOB_EVENT_HANDLERS = Symbol('AuditJobEventHandlersRegistration');
 
@@ -176,6 +192,40 @@ function professionalTimezoneProvider(): Provider {
   };
 }
 
+function professionalContactProvider(): Provider {
+  // F5.2: e-mail da profissional (avisos operacionais da spec §10) —
+  // professionals resolve o user_id, identity resolve o e-mail.
+  return {
+    provide: NOTIFICATION_TOKENS.PROFESSIONAL_CONTACT,
+    inject: [TOKENS.DATABASE, IDENTITY_TOKENS.REPOSITORY],
+    useFactory: (db: Database, identity: IdentityRepository) => {
+      const repo = new PgProfessionalsRepository(db);
+      return {
+        getProfessionalContactEmail: async (professionalId: string) => {
+          const professional = await repo.findById(professionalId);
+          if (!professional) return null;
+          return identity.getContactEmail(professional.userId);
+        },
+      };
+    },
+  };
+}
+
+function patientNameProvider(): Provider {
+  // F5.2: nome de exibição do paciente p/ os e-mails da profissional.
+  return {
+    provide: NOTIFICATION_TOKENS.PATIENT_NAME,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database) => {
+      const repo = new PgPatientsRepository(db);
+      return {
+        getPatientName: async (patientId: string) =>
+          (await repo.findById(patientId))?.fullName ?? null,
+      };
+    },
+  };
+}
+
 /** Composition root: o único lugar que conhece todos os módulos e escolhe os adapters. */
 @Module({})
 export class AppModule {
@@ -183,6 +233,102 @@ export class AppModule {
     const providers: Provider[] = [
       patientDirectoryProvider(),
       professionalTimezoneProvider(),
+      professionalContactProvider(),
+      patientNameProvider(),
+      {
+        // F5.2: lado PROFISSIONAL do mapa da spec §10 (novo agendamento,
+        // cancelamento, remarcação, pacote adquirido/pagamento confirmado,
+        // pacote perto de vencer, paciente sem créditos) + lado PACIENTE do
+        // saldo reduzido (fechamento realizado/falta). Registrados no mesmo
+        // dispatcher (ADR-0005 §7): notifications só consome eventos.
+        provide: SPEC10_OPERATIONAL_HANDLERS,
+        inject: [
+          TOKENS.EVENT_HANDLER_REGISTRY,
+          NOTIFICATION_TOKENS.ENQUEUE,
+          NOTIFICATION_TOKENS.PATIENT_DIRECTORY,
+          NOTIFICATION_TOKENS.PROFESSIONAL_CONTACT,
+          NOTIFICATION_TOKENS.PATIENT_NAME,
+          NOTIFICATION_TOKENS.PROFESSIONAL_DIRECTORY,
+        ],
+        useFactory: (
+          registry: EventHandlerRegistry,
+          enqueue: EnqueueNotification,
+          patients: { getPatientContactEmail(patientId: string): Promise<string | null> },
+          professionals: { getProfessionalContactEmail(id: string): Promise<string | null> },
+          names: { getPatientName(patientId: string): Promise<string | null> },
+          timezones: { getTimezone(professionalId: string): Promise<string | null> },
+        ) => {
+          // Agendamentos — profissional.
+          const booked = new OnProfessionalAppointmentBooked(
+            enqueue,
+            professionals,
+            names,
+            timezones,
+          );
+          registry.register(
+            APPOINTMENT_BOOKED_EVENT,
+            OnProfessionalAppointmentBooked.HANDLER_NAME,
+            (e) => booked.handle(e),
+          );
+          const cancelled = new OnProfessionalAppointmentCancelled(
+            enqueue,
+            professionals,
+            names,
+            timezones,
+          );
+          registry.register(
+            APPOINTMENT_CANCELLED_EVENT,
+            OnProfessionalAppointmentCancelled.HANDLER_NAME,
+            (e) => cancelled.handle(e),
+          );
+          const rescheduled = new OnProfessionalAppointmentRescheduled(
+            enqueue,
+            professionals,
+            names,
+            timezones,
+          );
+          registry.register(
+            APPOINTMENT_RESCHEDULED_EVENT,
+            OnProfessionalAppointmentRescheduled.HANDLER_NAME,
+            (e) => rescheduled.handle(e),
+          );
+          // Fechamento (realizada/falta) — paciente, saldo reduzido.
+          const outcome = new OnAppointmentOutcome(enqueue, patients, timezones);
+          registry.register(APPOINTMENT_COMPLETED, OnAppointmentOutcome.HANDLER_NAME, (e) =>
+            outcome.handle(e),
+          );
+          registry.register(APPOINTMENT_NO_SHOW, OnAppointmentOutcome.HANDLER_NAME, (e) =>
+            outcome.handle(e),
+          );
+          // Paciente sem créditos — profissional (aviso operacional).
+          const outOfCredits = new OnPatientOutOfCredits(enqueue, professionals, names);
+          registry.register(PATIENT_OUT_OF_CREDITS, OnPatientOutOfCredits.HANDLER_NAME, (e) =>
+            outOfCredits.handle(e),
+          );
+          // Compras — profissional (pedido + pagamento confirmado).
+          const requested = new OnProfessionalPurchaseRequested(enqueue, professionals, names);
+          registry.register(
+            PURCHASE_REQUESTED_EVENT,
+            OnProfessionalPurchaseRequested.HANDLER_NAME,
+            (e) => requested.handle(e),
+          );
+          const activated = new OnProfessionalPurchaseActivated(enqueue, professionals, names);
+          registry.register(
+            PURCHASE_ACTIVATED_EVENT,
+            OnProfessionalPurchaseActivated.HANDLER_NAME,
+            (e) => activated.handle(e),
+          );
+          // Pacote ativo perto de vencer (§9.6 passo 5) — paciente e profissional.
+          const nearExpiry = OnPackageNearExpiry.handlers(enqueue, patients, professionals, names);
+          registry.register(PACKAGE_NEAR_EXPIRY, nearExpiry.patient.name, (e) =>
+            nearExpiry.patient.handle(e),
+          );
+          registry.register(PACKAGE_NEAR_EXPIRY, nearExpiry.professional.name, (e) =>
+            nearExpiry.professional.handle(e),
+          );
+          return true;
+        },
+      },
       {
         // F4.1: trilha de auditoria dos eventos de JOB (expiração de lotes,
         // expiração/aviso de compras) — ator system, source 'job'.
@@ -487,6 +633,7 @@ export class AppModule {
         CreditsModule.register(),
         PurchasesModule.register({
           pendingExpiryDays: config.purchasePendingExpiryDays,
+          nearExpiryLeadDays: config.purchaseNearExpiryLeadDays,
         }),
         AuditModule.register(),
         DashboardModule.register({ timezoneDirectoryProvider: dashboardTimezoneProvider() }),

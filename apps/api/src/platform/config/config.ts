@@ -61,6 +61,8 @@ const schema = z.object({
     .min(1)
     .max(24 * 30)
     .default(24),
+  // purchases (F5.2, §9.6 passo 5): antecedência (dias) do aviso de pacote ATIVO perto de vencer.
+  PURCHASE_NEAR_EXPIRY_LEAD_DAYS: z.coerce.number().int().min(1).max(90).default(7),
 });
 
 export interface AppConfig {
@@ -87,6 +89,7 @@ export interface AppConfig {
   sandboxRepoPath: string;
   purchasePendingExpiryDays: number;
   reminderLeadHours: number;
+  purchaseNearExpiryLeadDays: number;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -121,5 +124,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sandboxRepoPath: c.SANDBOX_REPO_PATH,
     purchasePendingExpiryDays: c.PURCHASE_PENDING_EXPIRY_DAYS,
     reminderLeadHours: c.REMINDER_LEAD_HOURS,
+    purchaseNearExpiryLeadDays: c.PURCHASE_NEAR_EXPIRY_LEAD_DAYS,
   };
 }

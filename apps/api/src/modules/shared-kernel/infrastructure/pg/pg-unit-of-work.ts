@@ -27,7 +27,10 @@ export class PgUnitOfWork implements Database, TransactionManager {
   }
 
   async run<T>(fn: () => Promise<T>, options: TransactionOptions = {}): Promise<T> {
-    if (this.isActive()) return fn(); // participa da transação corrente
+    // F5.2 (`independent`): transação PRÓPRIA mesmo com uma ativa — o ALS.run
+    // interno SOMBREIA a store externa para todo o callback (e a externa segue
+    // dona do próprio commit/rollback). Ex.: aviso que sobrevive ao rollback.
+    if (this.isActive() && !options.independent) return fn(); // participa da corrente
 
     const client = await this.pool.connect();
     let broken = false;

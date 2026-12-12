@@ -1,6 +1,14 @@
 export interface TransactionOptions {
   /** Define `app.professional_id` na transação (base do Row-Level Security, seção 3.6). */
   tenantId?: string;
+  /**
+   * F5.2: abre uma transação INDEPENDENTE mesmo com uma ativa (padrão: participa
+   * da corrente). Uso legítimo e raro: registrar um efeito que deve SOBREVIVER ao
+   * rollback da transação corrente — ex.: aviso `PatientOutOfCredits` publicado no
+   * catch de um agendamento que falhou por saldo (o agendamento rolou back, o
+   * aviso não). A transação externa NÃO é afetada (commit/rollback próprios).
+   */
+  independent?: boolean;
 }
 
 /**

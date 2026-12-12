@@ -24,6 +24,7 @@ import { OnPaymentChanged } from './application/on-payment-changed';
 import { HandleRefund } from './application/handle-refund';
 import { ExpireDuePurchases } from './application/expire-due-purchases';
 import { WarnDuePurchases } from './application/warn-due-purchases';
+import { WarnNearExpiryPurchases } from './application/warn-near-expiry-purchases';
 import type { PurchasesRepository } from './application/ports';
 import { PgPurchasesRepository } from './infrastructure/pg-purchases-repository';
 import { PurchasesController } from './interface/purchases.controller';
@@ -48,6 +49,8 @@ export class PurchasesModule {
   static register(options: {
     pendingExpiryDays: number;
     expirePollMs?: number;
+    /** F5.2: antecedência (dias) do aviso de pacote ATIVO perto de vencer (§9.6 passo 5). */
+    nearExpiryLeadDays?: number;
     /** Antecedência do aviso prévio D-13 (dias antes do corte; default 2). */
     warnLeadDays?: number;
   }): DynamicModule {
@@ -302,13 +305,44 @@ export class PurchasesModule {
           ),
       },
       {
+        provide: PURCHASES_TOKENS.WARN_NEAR_EXPIRY,
+        inject: [
+          PURCHASES_TOKENS.REPOSITORY,
+          TOKENS.TRANSACTION_MANAGER,
+          TOKENS.CLOCK,
+          TOKENS.EVENT_PUBLISHER,
+          TOKENS.EVENT_FACTORY,
+        ],
+        useFactory: (
+          repo: PurchasesRepository,
+          txm: TransactionManager,
+          clock: Clock,
+          publisher: EventPublisher,
+          events: EventFactory,
+        ) =>
+          new WarnNearExpiryPurchases(
+            repo,
+            txm,
+            clock,
+            publisher,
+            events,
+            options.nearExpiryLeadDays ?? 7,
+          ),
+      },
+      {
         // Job D-13 (expira compras pendentes cujo prazo de pagamento venceu).
         provide: JOB_REGISTRATION,
-        inject: [TOKENS.JOB_REGISTRY, PURCHASES_TOKENS.EXPIRE_DUE, PURCHASES_TOKENS.WARN_DUE],
+        inject: [
+          TOKENS.JOB_REGISTRY,
+          PURCHASES_TOKENS.EXPIRE_DUE,
+          PURCHASES_TOKENS.WARN_DUE,
+          PURCHASES_TOKENS.WARN_NEAR_EXPIRY,
+        ],
         useFactory: (
           jobs: JobRegistry,
           expireDue: ExpireDuePurchases,
           warnDue: WarnDuePurchases,
+          warnNearExpiry: WarnNearExpiryPurchases,
         ) => {
           jobs.register({
             name: 'purchases.expire-due',
@@ -319,6 +353,11 @@ export class PurchasesModule {
             name: 'purchases.warn-due-soon',
             intervalMs: options.expirePollMs ?? 60_000,
             run: async () => void (await warnDue.execute()),
+          });
+          jobs.register({
+            name: 'purchases.warn-active-near-expiry',
+            intervalMs: options.expirePollMs ?? 60_000,
+            run: async () => void (await warnNearExpiry.execute()),
           });
           return true;
         },
@@ -334,6 +373,7 @@ export class PurchasesModule {
         PURCHASES_TOKENS.LIST,
         PURCHASES_TOKENS.EXPIRE_DUE,
         PURCHASES_TOKENS.WARN_DUE,
+        PURCHASES_TOKENS.WARN_NEAR_EXPIRY,
       ],
     };
   }

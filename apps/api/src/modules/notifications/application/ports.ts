@@ -88,3 +88,21 @@ export interface PatientContactDirectory {
 export interface ProfessionalTimezoneDirectory {
   getTimezone(professionalId: string): Promise<string | null>;
 }
+
+/**
+ * F5.2: e-mail de contato da profissional (avisos operacionais da spec §10 —
+ * novo agendamento, pacote adquirido etc.). Implementação (professionals →
+ * identity) injetada pelo composition root; null = não enfileira.
+ */
+export interface ProfessionalContactDirectory {
+  getProfessionalContactEmail(professionalId: string): Promise<string | null>;
+}
+
+/**
+ * F5.2: nome de exibição do paciente — os e-mails da profissional precisam
+ * identificar de quem se trata (nome não é dado clínico, spec §12). Aviso
+ * neutro quando não encontrado (null ⇒ e-mail sem nome).
+ */
+export interface PatientNameDirectory {
+  getPatientName(patientId: string): Promise<string | null>;
+}

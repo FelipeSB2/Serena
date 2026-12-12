@@ -33,6 +33,11 @@ export {
   WarnDuePurchases,
 } from './application/warn-due-purchases';
 export type { PurchasePendingExpiryWarningPayload } from './application/warn-due-purchases';
+export {
+  PACKAGE_NEAR_EXPIRY,
+  WarnNearExpiryPurchases,
+} from './application/warn-near-expiry-purchases';
+export type { PackageNearExpiryPayload } from './application/warn-near-expiry-purchases';
 export { ListPurchases } from './application/list-purchases';
 export type { PurchaseListFilters, PurchasesRepository } from './application/ports';
 export { PURCHASES_TOKENS } from './interface/tokens';

@@ -205,4 +205,15 @@ export class PgPurchasesRepository implements PurchasesRepository {
     );
     return res.rows[0] ? toDomain(res.rows[0]) : null;
   }
+
+  async findActiveExpiring(upto: Date, limit: number): Promise<Purchase[]> {
+    const res = await this.db.query<Row>(
+      `SELECT ${COLS} FROM purchases.purchases
+        WHERE status = 'ACTIVE' AND expires_at IS NOT NULL AND expires_at <= $1
+        ORDER BY expires_at
+        LIMIT $2`,
+      [upto, limit],
+    );
+    return res.rows.map(toDomain);
+  }
 }

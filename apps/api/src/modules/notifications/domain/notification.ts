@@ -162,6 +162,93 @@ const TEMPLATES: Record<string, Template> = {
       'Você pode desativar lembretes nas configurações de notificação do aplicativo.\n' +
       'Este e-mail não contém nenhum dado clínico.',
   }),
+  // F5.2 — saldo reduzido (spec §10): fechamento da sessão pela profissional
+  // (realizada ou falta) comunica o uso do crédito. Neutro: horário e desfecho.
+  'scheduling.appointment-outcome': (p) => ({
+    subject:
+      p.outcome === 'NO_SHOW' ? 'Serena — falta registrada em sessão' : 'Serena — sessão realizada',
+    text:
+      p.outcome === 'NO_SHOW'
+        ? `A sessão de ${String(p.startsAtLocal)} foi registrada como falta.\n\n` +
+          (p.creditOutcome === 'CONSUME'
+            ? 'Conforme a política do consultório, o crédito desta sessão foi utilizado.\n\n'
+            : 'O crédito desta sessão foi devolvido e já está disponível na sua conta.\n\n') +
+          'Em caso de dúvida, fale com a sua psicóloga.\n' +
+          'Este e-mail não contém nenhum dado clínico.'
+        : `Sua sessão de ${String(p.startsAtLocal)} foi marcada como realizada.\n\n` +
+          'O crédito desta sessão foi utilizado conforme o combinado.\n\n' +
+          'Este e-mail não contém nenhum dado clínico.',
+  }),
+  // F5.2 — avisos OPERACIONAIS à profissional (spec §10). O nome do paciente
+  // aparece (identificação administrativa, não dado clínico); nunca conteúdo de sessão.
+  'scheduling.professional.appointment-booked': (p) => ({
+    subject: 'Serena — novo agendamento',
+    text:
+      `Paciente ${String(p.patientName)} agendou uma sessão.\n\n` +
+      `Data e horário: ${String(p.startsAtLocal)}\n\n` +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'scheduling.professional.appointment-cancelled': (p) => ({
+    subject: 'Serena — sessão cancelada pelo paciente',
+    text:
+      `Paciente ${String(p.patientName)} cancelou a sessão de ${String(p.startsAtLocal)}.\n\n` +
+      (p.creditOutcome === 'RETURN'
+        ? 'O crédito foi devolvido ao paciente.\n\n'
+        : p.creditOutcome === 'CONSUME'
+          ? 'Conforme a política, o crédito desta sessão foi consumido.\n\n'
+          : '') +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'scheduling.professional.appointment-rescheduled': (p) => ({
+    subject: 'Serena — sessão remarcada pelo paciente',
+    text:
+      `Paciente ${String(p.patientName)} remarcou uma sessão.\n\n` +
+      `Horário anterior: ${String(p.previousStartsAtLocal)}\n` +
+      `Novo horário: ${String(p.startsAtLocal)}\n\n` +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'scheduling.professional.patient-out-of-credits': (p) => ({
+    subject: 'Serena — paciente sem créditos',
+    text:
+      `O paciente ${String(p.patientName)} tentou agendar uma sessão hoje, mas não tem créditos disponíveis.\n\n` +
+      'Se for o caso, combine a renovação do pacote com ele.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'purchases.professional.requested': (p) => ({
+    subject: 'Serena — novo pedido de pacote',
+    text:
+      `Paciente ${String(p.patientName)} fez um pedido de pacote e aguarda a confirmação do pagamento.\n\n` +
+      `Pacote: ${String(p.packageName)}\n` +
+      `Valor: ${brl(p.amountCents)}\n\n` +
+      'Confirme o pagamento no painel quando recebê-lo.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'purchases.professional.activated': (p) => ({
+    subject: 'Serena — pagamento confirmado',
+    text:
+      `O pagamento do pacote de ${String(p.patientName)} foi confirmado e os créditos já estão disponíveis.\n\n` +
+      `Pacote: ${String(p.packageName)}\n` +
+      `Créditos: ${String(p.sessions)} sessões\n\n` +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  // F5.2 — pacote ativo perto de vencer (§9.6 passo 5): paciente e profissional.
+  'purchases.credits-near-expiry': (p) => ({
+    subject: 'Serena — seus créditos expiram em breve',
+    text:
+      'Seu pacote está chegando ao fim do prazo de validade.\n\n' +
+      `Pacote: ${String(p.packageName)}\n` +
+      `Válido até: ${isoDate(p.expiresAt)}\n\n` +
+      'Créditos não utilizados até essa data são perdidos — agende enquanto há tempo.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'purchases.professional.package-near-expiry': (p) => ({
+    subject: 'Serena — pacote de paciente vence em breve',
+    text:
+      `O pacote de ${String(p.patientName)} expira em ${isoDate(p.expiresAt)}.\n\n` +
+      `Pacote: ${String(p.packageName)}\n\n` +
+      'Créditos não utilizados até essa data são perdidos. Se for o caso, combine a renovação.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
 };
 
 export function renderTemplate(

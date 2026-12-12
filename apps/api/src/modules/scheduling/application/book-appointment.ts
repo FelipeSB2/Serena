@@ -24,6 +24,7 @@ import { professionalActorFor } from './actors';
 import type { SchedulingRepository } from './ports';
 
 export const APPOINTMENT_BOOKED = 'AppointmentBooked.v1';
+export const PATIENT_OUT_OF_CREDITS = 'PatientOutOfCredits.v1';
 
 export interface AppointmentBookedPayload {
   appointmentId: string;
@@ -33,6 +34,14 @@ export interface AppointmentBookedPayload {
   endsAt: string;
   creditLotId: string;
   origin: 'PATIENT' | 'ADMIN';
+}
+
+/** F5.2 (spec §10 "paciente sem créditos"): o paciente tentou agendar e não tinha saldo. */
+export interface PatientOutOfCreditsPayload {
+  professionalId: string;
+  patientId: string;
+  /** Instante da tentativa (data do dedupe diário no lado das notificações). */
+  at: string;
 }
 
 /** Códigos de erro estáveis (spec §10) — o front traduz, nunca o texto. */
@@ -265,9 +274,40 @@ export class BookAppointment {
           'Este horário acabou de ser ocupado — escolha outro.',
         );
       }
+      // F5.2: tentativa do PACIENTE sem saldo vira aviso operacional à
+      // profissional (spec §10 "paciente sem créditos") — evento em tx PRÓPRIA
+      // (`independent`): a do agendamento — e a da idempotência do controller —
+      // rolou back; o aviso precisa SOBREVIVER a esse rollback. Best-effort:
+      // se o aviso falhar, o erro original do agendamento segue intacto.
+      if (isNoCredits(error) && origin === 'PATIENT') {
+        try {
+          await this.txm.run(
+            () =>
+              this.publisher.publish([
+                this.events.create(
+                  PATIENT_OUT_OF_CREDITS,
+                  {
+                    professionalId,
+                    patientId,
+                    at: now.toISOString(),
+                  } satisfies PatientOutOfCreditsPayload,
+                  { tenantId: professionalId },
+                ),
+              ]),
+            { independent: true, tenantId: professionalId },
+          );
+        } catch {
+          // aviso é rede de segurança — nunca mascara a falha do agendamento
+        }
+      }
       throw error;
     }
   }
+}
+
+/** NO_CREDITS do reserve (regra de domínio, código estável). */
+export function isNoCredits(error: unknown): boolean {
+  return error instanceof RuleViolationError && error.code === 'NO_CREDITS';
 }
 
 /** PG 23P01 (exclusion_violation) direto ou aninhado em AggregateError. */

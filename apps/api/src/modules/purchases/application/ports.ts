@@ -49,4 +49,7 @@ export interface PurchasesRepository {
 
   /** Marca o aviso de expiração (UPDATE condicional em expiry_warned_at IS NULL). */
   markExpiryWarned(id: string, now: Date): Promise<Purchase | null>;
+
+  /** F5.2 (§9.6 passo 5): compras ATIVAS cujos créditos vencem até `upto`. */
+  findActiveExpiring(upto: Date, limit: number): Promise<Purchase[]>;
 }

@@ -20,10 +20,15 @@ export type {
 } from './domain/appointment';
 export {
   APPOINTMENT_BOOKED,
+  PATIENT_OUT_OF_CREDITS,
   assertBookableSlot,
   isExclusionViolation,
+  isNoCredits,
 } from './application/book-appointment';
-export type { AppointmentBookedPayload } from './application/book-appointment';
+export type {
+  AppointmentBookedPayload,
+  PatientOutOfCreditsPayload,
+} from './application/book-appointment';
 export {
   APPOINTMENT_RESCHEDULED,
   RescheduleAppointment,

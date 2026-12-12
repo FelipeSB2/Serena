@@ -43,10 +43,26 @@ export {
   reminderDedupePrefix,
 } from './application/on-appointment-reminder';
 export {
+  OnAppointmentOutcome,
+  OnPatientOutOfCredits,
+  OnProfessionalAppointmentBooked,
+  OnProfessionalAppointmentCancelled,
+  OnProfessionalAppointmentRescheduled,
+} from './application/on-appointment-professional';
+export {
+  OnPackageNearExpiry,
+  OnProfessionalPurchaseActivated,
+  OnProfessionalPurchaseRequested,
+} from './application/on-purchase-professional';
+export {
   GetNotificationPreferences,
   UpdateNotificationPreferences,
 } from './application/notification-preferences';
-export type { NotificationPreferences } from './application/ports';
+export type {
+  NotificationPreferences,
+  PatientNameDirectory,
+  ProfessionalContactDirectory,
+} from './application/ports';
 export { SendDueNotifications } from './application/send-due-notifications';
 export type { SendDueOptions } from './application/send-due-notifications';
 export { PgNotificationRepository } from './infrastructure/pg-notification-repository';
@@ -63,6 +79,8 @@ export const NOTIFICATION_TOKENS = {
   RECIPIENT_DIRECTORY: Symbol('RecipientDirectory'),
   PATIENT_DIRECTORY: Symbol('PatientContactDirectory'),
   PROFESSIONAL_DIRECTORY: Symbol('ProfessionalTimezoneDirectory'),
+  PROFESSIONAL_CONTACT: Symbol('ProfessionalContactDirectory'),
+  PATIENT_NAME: Symbol('PatientNameDirectory'),
   GET_PREFERENCES: Symbol('GetNotificationPreferences'),
   UPDATE_PREFERENCES: Symbol('UpdateNotificationPreferences'),
 } as const;
