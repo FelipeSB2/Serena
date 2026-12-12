@@ -73,6 +73,12 @@ export interface SchedulingRepository {
   /** Agenda da profissional no intervalo [from, to) — /v1/agenda (F3.4). */
   listInRange(professionalId: string, from: Date, to: Date): Promise<Appointment[]>;
 
+  /**
+   * Sessões SCHEDULED cujo término passou do corte (F6.1, ADR-0006) —
+   * candidatas ao fechamento automático por falta. `cutoff` já embute a carência.
+   */
+  findOverdueForAutoClose(cutoff: Date, limit: number): Promise<Appointment[]>;
+
   /** Histórico do paciente no tenant (a partir de /v1/appointments/me). */
   listByPatient(professionalId: string, patientId: string): Promise<Appointment[]>;
 }

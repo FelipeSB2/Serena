@@ -78,6 +78,8 @@ async function start() {
         purchasePendingExpiryDays: 7,
         reminderLeadHours: 24,
         purchaseNearExpiryLeadDays: 7,
+        autoCloseGraceHours: 72,
+        autoClosePollMs: 900_000,
       }),
     ],
   })

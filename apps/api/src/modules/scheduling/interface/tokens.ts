@@ -7,6 +7,7 @@ export const SCHEDULING_TOKENS = {
   RESOLVE: Symbol('ResolveAppointment'),
   AWAITING: Symbol('AwaitReschedule'),
   CORRECT: Symbol('CorrectStatus'),
+  AUTO_CLOSE: Symbol('AutoCloseOverdueSessions'),
   PREVIEW: Symbol('PreviewCancellation'),
   QUERIES: Symbol('GetAppointments'),
   IDEMPOTENCY: Symbol('SchedulingIdempotency'),

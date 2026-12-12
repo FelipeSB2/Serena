@@ -53,6 +53,8 @@ export {
   CorrectStatus,
 } from './application/correct-status';
 export type { AppointmentCorrectedPayload } from './application/correct-status';
+export { AUTO_CLOSE_ACTOR, AutoCloseOverdueSessions } from './application/auto-close-overdue';
+export type { AutoCloseResult } from './application/auto-close-overdue';
 export { PreviewCancellation } from './application/preview-cancellation';
 export { GetAppointments } from './application/get-appointments';
 export type { InsertAppointmentInput, SchedulingRepository } from './application/ports';

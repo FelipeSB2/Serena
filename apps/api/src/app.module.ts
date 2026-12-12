@@ -628,7 +628,10 @@ export class AppModule {
           },
         }),
         CancellationPolicyModule.register(),
-        SchedulingModule.register(),
+        SchedulingModule.register({
+          autoCloseGraceHours: config.autoCloseGraceHours,
+          autoClosePollMs: config.autoClosePollMs,
+        }),
         PaymentsModule.register(),
         CreditsModule.register(),
         PurchasesModule.register({

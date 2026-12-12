@@ -234,4 +234,14 @@ export class PgSchedulingRepository implements SchedulingRepository {
     );
     return res.rows.map(toAppointment);
   }
+
+  async findOverdueForAutoClose(cutoff: Date, limit: number): Promise<Appointment[]> {
+    const res = await this.db.query<AptRow>(
+      `SELECT ${APT_COLS} FROM scheduling.appointments
+        WHERE status = 'SCHEDULED' AND ends_at < $1
+        ORDER BY ends_at ASC LIMIT $2`,
+      [cutoff, limit],
+    );
+    return res.rows.map(toAppointment);
+  }
 }

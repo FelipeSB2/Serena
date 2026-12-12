@@ -63,6 +63,15 @@ const schema = z.object({
     .default(24),
   // purchases (F5.2, §9.6 passo 5): antecedência (dias) do aviso de pacote ATIVO perto de vencer.
   PURCHASE_NEAR_EXPIRY_LEAD_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  // scheduling (F6.1, ADR-0006): carência (horas) após o fim da sessão antes do
+  // fechamento automático como falta; período de varredura do job.
+  AUTO_CLOSE_GRACE_HOURS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .default(72),
+  AUTO_CLOSE_POLL_MS: z.coerce.number().int().min(5_000).default(900_000),
 });
 
 export interface AppConfig {
@@ -90,6 +99,8 @@ export interface AppConfig {
   purchasePendingExpiryDays: number;
   reminderLeadHours: number;
   purchaseNearExpiryLeadDays: number;
+  autoCloseGraceHours: number;
+  autoClosePollMs: number;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -125,5 +136,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     purchasePendingExpiryDays: c.PURCHASE_PENDING_EXPIRY_DAYS,
     reminderLeadHours: c.REMINDER_LEAD_HOURS,
     purchaseNearExpiryLeadDays: c.PURCHASE_NEAR_EXPIRY_LEAD_DAYS,
+    autoCloseGraceHours: c.AUTO_CLOSE_GRACE_HOURS,
+    autoClosePollMs: c.AUTO_CLOSE_POLL_MS,
   };
 }

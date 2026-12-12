@@ -12,6 +12,7 @@ import type { OutboxDispatcher } from '../modules/shared-kernel/public-api';
 import { FixedClock } from '../modules/shared-kernel/public-api';
 import { seedProfessional } from '../platform/cli/seed-run';
 import { InMemoryEmailChannel, NOTIFICATION_TOKENS } from '../modules/notifications/public-api';
+import { AutoCloseOverdueSessions, SCHEDULING_TOKENS } from '../modules/scheduling/public-api';
 
 /**
  * F3.3 — módulo `scheduling` (M09): agendamento atômico (§9.2) com EXCLUDE,
@@ -80,6 +81,8 @@ function baseConfig() {
     purchasePendingExpiryDays: 7,
     reminderLeadHours: 24,
     purchaseNearExpiryLeadDays: 7,
+    autoCloseGraceHours: 72,
+    autoClosePollMs: 900_000,
   };
 }
 
@@ -796,5 +799,98 @@ describe('SCHEDULING F3.3 — agendamento atômico (M09)', () => {
     const outroPro = await professionalSession(s, 'outra.pro@serena.local');
     const crossDetail = await s.get(`/v1/appointments/${apt.appointmentId}`, outroPro.jar);
     expect(crossDetail.status).toBe(404);
+  });
+});
+
+describe('SCHEDULING F6.1 — fechamento automático (ADR-0006)', () => {
+  it('job fecha vencida além da carência, preserva a dentro dela e a reexecução é no-op', async () => {
+    const s = await start();
+    const { jar, patientJar } = await patientSession(s);
+    await putGridRules(s, jar);
+    const bal0 = await balanceOf(s, patientJar);
+    await grantCredits(s, jar, bal0.patientId, 2);
+
+    // Duas sessões: D+2 (vencerá além da carência) e D+4 (continua dentro).
+    const slotA = await firstFreeSlot(s, patientJar, 2);
+    const bookA = await book(s, patientJar, { startsAt: slotA.start, durationMin: 50 }, key(81));
+    expect(bookA.status).toBe(201);
+    const aptA = ((await bookA.json()) as { appointment: { appointmentId: string } }).appointment;
+
+    const slotB = await firstFreeSlot(s, patientJar, 4);
+    const bookB = await book(s, patientJar, { startsAt: slotB.start, durationMin: 50 }, key(82));
+    expect(bookB.status).toBe(201);
+    const aptB = ((await bookB.json()) as { appointment: { appointmentId: string } }).appointment;
+
+    const bal1 = await balanceOf(s, patientJar);
+    expect(bal1.reserved).toBe(2);
+
+    // Avança 6 dias: fim de A + ~5 dias ⇒ além da carência de 72 h; B ainda dentro.
+    apiClock.advance(6 * 86_400_000);
+
+    const autoClose = app!.get<AutoCloseOverdueSessions>(SCHEDULING_TOKENS.AUTO_CLOSE);
+    const run1 = await autoClose.execute();
+    expect(run1.closed).toBe(1);
+    expect(run1.skipped).toBe(0);
+
+    // A: NO_SHOW e crédito consumido; B: intocada.
+    const detailA = await s.get(`/v1/appointments/${aptA.appointmentId}`, jar);
+    expect(detailA.status).toBe(200);
+    expect(((await detailA.json()) as { appointment: { status: string } }).appointment.status).toBe(
+      'NO_SHOW',
+    );
+    const detailB = await s.get(`/v1/appointments/${aptB.appointmentId}`, jar);
+    expect(((await detailB.json()) as { appointment: { status: string } }).appointment.status).toBe(
+      'SCHEDULED',
+    );
+    const bal2 = await balanceOf(s, patientJar);
+    expect(bal2.consumed).toBe(1);
+    expect(bal2.reserved).toBe(1);
+
+    // Histórico com ator do sistema e motivo do fechamento automático.
+    const hist = await kit.pool.query(
+      `SELECT actor, transition, reason FROM scheduling.appointment_history
+        WHERE appointment_id = $1 ORDER BY occurred_at`,
+      [aptA.appointmentId],
+    );
+    const auto = hist.rows.find((r) => r.actor === 'system:auto-close');
+    expect(auto?.transition).toBe('NO_SHOW');
+    expect(String(auto?.reason)).toContain('Fechamento automático');
+
+    // Trilha de audit: ator system, origem job.
+    const aud = await kit.pool.query(
+      `SELECT action, actor_kind FROM audit.audit_log WHERE entity_id = $1`,
+      [aptA.appointmentId],
+    );
+    expect(
+      aud.rows.some(
+        (r) => r.action === 'scheduling.appointment.auto-closed' && r.actor_kind === 'system',
+      ),
+    ).toBe(true);
+
+    // Evento de desfecho publicado no outbox (alimenta o e-mail do mapa §10).
+    await s.dispatcher.dispatchBatch();
+    const outbox = await kit.pool.query(
+      `SELECT type, payload FROM platform.outbox WHERE type = 'AppointmentNoShow.v1'`,
+    );
+    expect(
+      outbox.rows.some(
+        (r) => (r.payload as { appointmentId?: string }).appointmentId === aptA.appointmentId,
+      ),
+    ).toBe(true);
+
+    // Reexecução: A já fechada, B ainda dentro da carência ⇒ no-op.
+    const run2 = await autoClose.execute();
+    expect(run2.closed).toBe(0);
+
+    // Válvula (ADR-0006): a profissional corrige o auto-close para COMPLETED.
+    const corrected = await s.post(
+      `/v1/appointments/${aptA.appointmentId}/correct`,
+      { toStatus: 'COMPLETED', reason: 'Sessão ocorrida; auto-close antecipado' },
+      jar,
+    );
+    expect(corrected.status).toBe(200);
+    const bal3 = await balanceOf(s, patientJar);
+    expect(bal3.consumed).toBe(1); // compensação: CONSUME→COMPLETED é equivalente no ledger
+    expect(((await corrected.json()) as { status: string }).status).toBe('COMPLETED');
   });
 });

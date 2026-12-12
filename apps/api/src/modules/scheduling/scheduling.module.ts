@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule, Provider } from '@nestjs/common';
-import { TOKENS } from '../shared-kernel/public-api';
+import { TOKENS, type JobRegistry } from '../shared-kernel/public-api';
 import type {
   Clock,
   Database,
@@ -34,6 +34,7 @@ import { RescheduleAppointment } from './application/reschedule-appointment';
 import { CancelAppointment } from './application/cancel-appointment';
 import { ResolveAppointment } from './application/resolve-appointment';
 import { AwaitReschedule } from './application/awaiting-reschedule';
+import { AutoCloseOverdueSessions } from './application/auto-close-overdue';
 import { CorrectStatus } from './application/correct-status';
 import { PreviewCancellation } from './application/preview-cancellation';
 import { GetAppointments } from './application/get-appointments';
@@ -45,11 +46,19 @@ import { SCHEDULING_TOKENS } from './interface/tokens';
 export interface SchedulingModuleOptions {
   /** Carência em dias para devolução em lote vencido (§9.4.3 — default 7). */
   graceDays?: number;
+  /** F6.1 (ADR-0006): horas após o término antes do fechamento automático (default 72). */
+  autoCloseGraceHours?: number;
+  /** F6.1: período de varredura do job em ms (default 15 min). */
+  autoClosePollMs?: number;
 }
+
+/** Registro do job de auto-close (efeito colateral na criação do provider). */
+const SCHEDULING_JOB_REGISTRATION = Symbol('SchedulingJobRegistration');
 
 /**
  * scheduling (M09, F3.3): agendamento atômico com EXCLUDE (§8.2), remarcação
  * (§9.3), cancelamento por política (§9.4) e correção administrativa (D-08).
+ * F6.1: job de fechamento automático de sessões vencidas (ADR-0006).
  * Dependências estruturais chegam por repositórios EXPORTADOS dos módulos
  * donos (patients, professionals, availability, cancellation-policy, credits)
  * — sempre via public-api, zero SQL cruzado. Os casos de uso de crédito
@@ -60,6 +69,8 @@ export interface SchedulingModuleOptions {
 export class SchedulingModule {
   static register(options: SchedulingModuleOptions = {}): DynamicModule {
     const graceDays = options.graceDays ?? 7;
+    const autoCloseGraceHours = options.autoCloseGraceHours ?? 72;
+    const autoClosePollMs = options.autoClosePollMs ?? 900_000;
     const providers: Provider[] = [
       {
         provide: SCHEDULING_TOKENS.REPOSITORY,
@@ -355,6 +366,60 @@ export class SchedulingModule {
           ),
       },
       {
+        provide: SCHEDULING_TOKENS.AUTO_CLOSE,
+        inject: [
+          SCHEDULING_TOKENS.REPOSITORY,
+          'SCHEDULING_POLICY',
+          'SCHEDULING_CONSUME',
+          'SCHEDULING_RELEASE',
+          TOKENS.ID_GENERATOR,
+          TOKENS.CLOCK,
+          TOKENS.TRANSACTION_MANAGER,
+          TOKENS.EVENT_PUBLISHER,
+          TOKENS.EVENT_FACTORY,
+          AUDIT_TOKENS.RECORDER,
+        ],
+        useFactory: (
+          repo: SchedulingRepository,
+          policy: CancellationPolicyRepository,
+          consume: ConsumeCredits,
+          release: ReleaseCredits,
+          ids: IdGenerator,
+          clock: Clock,
+          txm: TransactionManager,
+          publisher: EventPublisher,
+          events: EventFactory,
+          audit: AuditRecorder,
+        ) =>
+          new AutoCloseOverdueSessions(
+            repo,
+            policy,
+            consume,
+            release,
+            ids,
+            clock,
+            txm,
+            publisher,
+            events,
+            graceDays,
+            audit,
+            { graceHours: autoCloseGraceHours, limit: 100 },
+          ),
+      },
+      {
+        // Registro do job de auto-close no JobRegistry (efeito colateral intencional).
+        provide: SCHEDULING_JOB_REGISTRATION,
+        inject: [TOKENS.JOB_REGISTRY, SCHEDULING_TOKENS.AUTO_CLOSE],
+        useFactory: (jobs: JobRegistry, autoClose: AutoCloseOverdueSessions) => {
+          jobs.register({
+            name: 'scheduling.auto-close-overdue',
+            intervalMs: autoClosePollMs,
+            run: async () => void (await autoClose.execute()),
+          });
+          return true;
+        },
+      },
+      {
         provide: SCHEDULING_TOKENS.PREVIEW,
         inject: [SCHEDULING_TOKENS.REPOSITORY, 'SCHEDULING_PATIENTS', 'SCHEDULING_POLICY'],
         useFactory: (
@@ -375,7 +440,7 @@ export class SchedulingModule {
       module: SchedulingModule,
       controllers: [SchedulingController],
       providers,
-      exports: [SCHEDULING_TOKENS.REPOSITORY],
+      exports: [SCHEDULING_TOKENS.REPOSITORY, SCHEDULING_JOB_REGISTRATION],
     };
   }
 }
