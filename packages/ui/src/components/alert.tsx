@@ -4,7 +4,7 @@ import { cn } from '../lib/utils';
 type Tone = 'error' | 'success' | 'info';
 
 const tones: Record<Tone, string> = {
-  error: 'border-alert/30 bg-alert/10 text-[#a04a34]',
+  error: 'border-alert/30 bg-alert/10 text-[var(--color-alert)]',
   success: 'border-success/30 bg-success/10 text-primary',
   info: 'border-primary/20 bg-primary/5 text-primary',
 };

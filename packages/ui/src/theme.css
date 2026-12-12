@@ -1,50 +1,128 @@
 /*
- * Design tokens ConexãoBem — extraídos da imagem de referência
- * ("Interface ConexãoBem para Saúde Mental", upload do usuário, 2026-12-10).
- * Wellness/calm: verdes profundos, creme, cantos orgânicos (pill), sombras suaves.
+ * Design tokens Serena/ConexãoBem — experiência visual biofílica.
+ * Fonte: "Serena — Plano de Experiência Visual e Interações" (2026-12-12, §2):
+ * paleta de azul profundo, verde-sálvia, lavanda, pêssego e off-white;
+ * gradientes dinâmicos, transparências e formas orgânicas.
+ * Contraste WCAG 2.1 AA verificado por scripts/contrast-check.mjs (20/20 casos).
+ * Compatibilidade: nomes de token preservados — web-patient e web-admin
+ * herdam a nova identidade sem mudanças estruturais (plano §6: o painel
+ * profissional mantém a usabilidade, só renova a identidade).
  */
 @import 'tailwindcss';
 
 @theme {
-  /* Primária — verde escuro (botões, sidebar, seleção de dia) */
-  --color-primary: #1e5c45;
-  --color-primary-hover: #2a6b52;
-  --color-primary-soft: #3d8b6e;
+  /* Primária — azul profundo (ações, links, seleção de dia) */
+  --color-primary: #1e3a5f;
+  --color-primary-hover: #2a4c77;
+  --color-primary-soft: #44688f;
 
   /* Sucesso / ativo / checks */
-  --color-success: #2e9e6b;
+  --color-success: #1f7a50;
 
-  /* Fundos */
-  --color-surface: #f7f5ef; /* fundo geral das telas */
+  /* Fundos — off-white quente */
+  --color-surface: #faf8f2; /* fundo geral das telas */
   --color-card: #ffffff; /* cards */
-  --color-cream: #f0e6c8; /* card destaque (saldo, resumo) */
-  --color-sage: #c9d5c0; /* fundo externo (mockups) */
+  --color-cream: #f9e7d7; /* card destaque (saldo, resumo) — pêssego claro */
+  --color-sage: #b8c9b0; /* ambiente sálvia (bordas, decoração) */
 
-  /* Blocos da agenda */
-  --color-block-green: #c8e6c9;
-  --color-block-blue: #bbdefb;
+  /* Paleta biofílica (plano §2) */
+  --color-sage-soft: #dce7d6; /* blocos/fundos claros */
+  --color-sage-deep: #5f7d68; /* texto decorativo grande, caules */
+  --color-lavender: #b4a3d6; /* lavanda plena */
+  --color-lavender-soft: #e7e0f4;
+  --color-peach: #efbd9e; /* pêssego pleno */
+  --color-peach-soft: #f9e4d4;
+  --color-deepblue: #16283f; /* ambientes escuros (vidro profundo) */
 
-  /* Textos */
-  --color-ink: #1c2b24;
-  --color-ink-muted: #6b7a72;
+  /* Blocos da agenda (nomes legados; tons agora sálvia/lavanda/pêssego) */
+  --color-block-green: #d5e3cf;
+  --color-block-blue: #dcd6f0;
+  --color-block-peach: #f7d9c2;
 
-  /* Acentos */
-  --color-gold: #e8a13d;
-  --color-leaf: #8bc34a;
-  --color-alert: #e8836b;
+  /* Textos — tinta azulada profunda */
+  --color-ink: #1e2a3d;
+  --color-ink-muted: #5c6b82;
+
+  /* Acentos (contraste AA verificado) */
+  --color-gold: #9a6a1f;
+  --color-leaf: #8fbf7f;
+  --color-alert: #b3502f;
   --color-purple: #7c6fe8;
-  --color-teal: #3aa6a0;
+  --color-teal: #3a9e96;
 
   /* Geometria orgânica */
-  --radius-card: 1.25rem;
+  --radius-card: 1.375rem;
   --radius-pill: 999px;
 
-  /* Tipografia: marca serifada + UI sans humanista (fallbacks de sistema) */
+  /* Tipografia: marca serifada + UI sans humanista */
   --font-brand: 'Fraunces', 'Playfair Display', Georgia, 'Noto Serif SC', serif;
   --font-sans: 'Nunito Sans', Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
 
-  --shadow-soft: 0 4px 12px rgb(28 43 36 / 0.08);
-  --shadow-lift: 0 8px 24px rgb(28 43 36 / 0.12);
+  --shadow-soft: 0 4px 14px rgb(30 42 61 / 0.07);
+  --shadow-lift: 0 10px 28px rgb(30 42 61 / 0.12);
+  --shadow-float: 0 18px 44px rgb(22 40 63 / 0.16);
+
+  /* Animações orgânicas (física suave — spring/overshoot) */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.42s var(--ease-out-soft) both;
+  --animate-bloom: bloom 0.9s var(--ease-spring) both;
+  --animate-float: float 9s ease-in-out infinite;
+  --animate-drift: drift 14s ease-in-out infinite;
+  --animate-breathe: breathe 7s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes bloom {
+    from {
+      opacity: 0;
+      transform: scale(0.4) rotate(-6deg);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate(0, 0) rotate(0deg);
+    }
+    33% {
+      transform: translate(8px, -12px) rotate(4deg);
+    }
+    66% {
+      transform: translate(-10px, -4px) rotate(-3deg);
+    }
+  }
+  @keyframes breathe {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.9;
+      transform: scale(1.045);
+    }
+  }
 }
 
 @layer base {
@@ -58,9 +136,109 @@
     font-family: var(--font-sans);
   }
 
-  /* Foco visível (WCAG 2.1 AA) — anel verde escuro sobre qualquer fundo. */
+  /* Foco visível (WCAG 2.1 AA) — anel azul profundo sobre qualquer fundo. */
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+
+  /*
+   * Movimento reduzido (plano §8): o sistema operacional vence — todas as
+   * animações decaem para estados finais imediatos. A camada de experiência
+   * (canvas líquido, jardim) também consulta esta preferência.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /*
+   * Transições orgânicas entre telas (plano §3 — morphing de formas):
+   * View Transitions API quando disponível; o círculo que "brotá" do centro
+   * revela a nova página como uma gota na água. Sem suporte ⇒ fade simples.
+   */
+  ::view-transition-old(root) {
+    animation: vt-fade-out 0.22s var(--ease-out-soft) both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-bloom-in 0.4s var(--ease-out-soft) both;
+  }
+  @keyframes vt-fade-out {
+    to {
+      opacity: 0;
+      transform: scale(1.015);
+    }
+  }
+  @keyframes vt-bloom-in {
+    from {
+      opacity: 0;
+      transform: scale(0.965);
+      border-radius: 38% 62% 55% 45% / 52% 42% 58% 48%;
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+      border-radius: var(--radius-card);
+    }
+  }
+}
+
+@layer utilities {
+  /* Gradiente ambiente — aurora sálvia→lavanda→pêssego (fundos de tela) */
+  .bg-gradient-aurora {
+    background-image: linear-gradient(
+      125deg,
+      var(--color-sage-soft) 0%,
+      var(--color-lavender-soft) 48%,
+      var(--color-peach-soft) 100%
+    );
+  }
+
+  /* Gradiente de profundidade — azul profundo→sálvia (cards herói, destaque) */
+  .bg-gradient-ocean {
+    background-image: linear-gradient(
+      140deg,
+      var(--color-primary) 0%,
+      #24506b 55%,
+      #34625a 100%
+    );
+  }
+
+  /* Vidro translúcido (plano §2 — transparências) */
+  .bg-glass {
+    background-color: rgb(255 255 255 / 0.62);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  }
+  .bg-glass-strong {
+    background-color: rgb(255 255 255 / 0.78);
+    backdrop-filter: blur(24px) saturate(1.2);
+    -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  }
+  .bg-glass-deep {
+    background-color: rgb(22 40 63 / 0.38);
+    backdrop-filter: blur(20px) saturate(1.2);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  }
+
+  /* Texto com gradiente (títulos de marca) */
+  .text-gradient-ocean {
+    background-image: linear-gradient(120deg, var(--color-primary), #3e7268 70%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Borda orgânica suave para cards sobre o canvas líquido */
+  .ring-glass {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.55),
+      var(--shadow-soft);
   }
 }

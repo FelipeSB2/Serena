@@ -2,10 +2,10 @@ import { cn } from '../lib/utils';
 
 const AVATAR_TONES = [
   'bg-primary/15 text-primary',
-  'bg-block-blue text-[#1d5c8a]',
+  'bg-block-blue text-[var(--color-primary)]',
   'bg-purple/15 text-purple',
   'bg-teal/15 text-teal',
-  'bg-gold/20 text-[#8a6213]',
+  'bg-gold/20 text-[var(--color-gold)]',
 ] as const;
 
 export interface AvatarProps {

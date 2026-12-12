@@ -9,10 +9,12 @@ export interface LogoProps {
 
 /**
  * Marca ConexãoBem — lótus estilizada em traço (referência visual do usuário).
+ * Cores orientadas a tokens (experiência Serena): segue `--color-primary`
+ * (azul profundo) e realce em pêssego/sálvia sem valores fixos.
  * `tone="light"` para fundos escuros (sidebar do painel).
  */
 export function Logo({ size = 'md', withWordmark = true, tone = 'dark', className }: LogoProps) {
-  const stroke = tone === 'light' ? '#F7F5EF' : '#1E5C45';
+  const stroke = tone === 'light' ? '#FAF8F2' : 'var(--color-primary)';
   const markSize = size === 'sm' ? 'size-7' : size === 'md' ? 'size-9' : 'size-14';
   const wordSize = size === 'lg' ? 'text-3xl' : 'text-xl';
 
@@ -54,9 +56,10 @@ export function Logo({ size = 'md', withWordmark = true, tone = 'dark', classNam
       {withWordmark ? (
         <span
           className={cn('font-brand font-semibold tracking-tight', wordSize)}
-          style={{ color: tone === 'light' ? '#F7F5EF' : '#1E5C45' }}
+          style={{ color: tone === 'light' ? '#FAF8F2' : 'var(--color-primary)' }}
         >
-          Conexão<span className={tone === 'light' ? 'text-cream' : 'text-primary-soft'}>Bem</span>
+          Conexão
+          <span className={tone === 'light' ? 'text-peach-soft' : 'text-primary-soft'}>Bem</span>
         </span>
       ) : null}
     </span>
