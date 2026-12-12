@@ -1,16 +1,16 @@
-/**
- * Fixtures dos módulos das Fases 2–6 — ÚNICA fonte de dado de demonstração das SPAs.
- * Referência visual: "Interface ConexãoBem para Saúde Mental" (upload do usuário).
- * Toda tela que consome fixture exibe o badge "Demonstração".
- */
 import type {
   AgendaAppointment,
   BalanceSnapshot,
   HistoryEntry,
   NotificationItem,
-  ReportSnapshot,
   TimeSlot,
 } from './index';
+
+/**
+ * Fixtures dos módulos das Fases 2–6 — ÚNICA fonte de dado de demonstração das SPAs.
+ * Referência visual: "Interface ConexãoBem para Saúde Mental" (upload do usuário).
+ * Toda tela que consome fixture exibe o badge "Demonstração".
+ */
 
 export const fixtureBalance: BalanceSnapshot = {
   packageId: 'fixture-package-essencial',
@@ -146,18 +146,6 @@ export const fixtureNotifications: NotificationItem[] = [
     when: 'Há 1 dia',
   },
 ];
-
-export const fixtureReport: ReportSnapshot = {
-  period: 'Últimos 3 meses',
-  appointments: 48,
-  activePatients: 32,
-  revenueCents: 1248000,
-  series: [
-    { month: 'Out', count: 11 },
-    { month: 'Nov', count: 17 },
-    { month: 'Dez', count: 20 },
-  ],
-};
 
 /** Progresso do pacote do paciente na visão da psicóloga ("2 / 4"). */
 export const fixturePatientPackages = [

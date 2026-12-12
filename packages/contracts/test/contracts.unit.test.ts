@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   fixtureAgendaFor,
-  fixtureReport,
+  formatBRL,
   loginResponseSchema,
   meResponseSchema,
   packageListResponseSchema,
@@ -96,9 +96,7 @@ describe('contracts: fixtures das Fases 2–6 (tipagem estável)', () => {
     expect(agenda[2]?.locked).toBe(true);
   });
 
-  it('relatório traz série mensal crescente', () => {
-    const counts = fixtureReport.series.map((s) => s.count);
-    expect(counts).toEqual([...counts].sort((a, b) => a - b));
-    expect(fixtureReport.revenueCents).toBeGreaterThan(0);
+  it('formatBRL formata centavos em pt-BR', () => {
+    expect(formatBRL(20000)).toContain('200,00');
   });
 });

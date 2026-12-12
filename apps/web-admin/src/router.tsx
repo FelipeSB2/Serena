@@ -16,6 +16,7 @@ import { PatientDetailScreen } from './routes/patient-detail';
 import { PackagesScreen } from './routes/packages';
 import { PaymentsScreen } from './routes/payments';
 import { ReportsScreen } from './routes/reports';
+import { AuditScreen } from './routes/audit';
 import { NotificationsScreen } from './routes/notifications';
 import { SettingsScreen } from './routes/settings';
 
@@ -110,6 +111,16 @@ const reportsRoute = createRoute({
   ),
 });
 
+const auditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/auditoria',
+  component: () => (
+    <RequireAuth>
+      <AuditScreen />
+    </RequireAuth>
+  ),
+});
+
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notificacoes',
@@ -160,6 +171,7 @@ const routeTree = rootRoute.addChildren([
   packagesRoute,
   paymentsRoute,
   reportsRoute,
+  auditRoute,
   notificationsRoute,
   settingsRoute,
   notFoundRoute,

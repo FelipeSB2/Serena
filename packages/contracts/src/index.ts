@@ -514,14 +514,6 @@ export interface NotificationItem {
   when: string;
 }
 
-export interface ReportSnapshot {
-  period: string;
-  appointments: number;
-  activePatients: number;
-  revenueCents: number;
-  series: { month: string; count: number }[];
-}
-
 // ---------------------------------------------------------------------------
 // F4.1 — audit (M12): trilha imutável de ações administrativas.
 // ---------------------------------------------------------------------------
@@ -614,6 +606,12 @@ export const financialReportRowSchema = z.object({
   amountCents: z.number().int(),
 });
 export type FinancialReportRowView = z.infer<typeof financialReportRowSchema>;
+
+export const appointmentReportListSchema = z.array(appointmentReportRowSchema);
+export type AppointmentReportList = z.infer<typeof appointmentReportListSchema>;
+
+export const financialReportListSchema = z.array(financialReportRowSchema);
+export type FinancialReportList = z.infer<typeof financialReportListSchema>;
 
 export { apiFetch, ApiError } from './client';
 export type { ApiFetchOptions } from './client';

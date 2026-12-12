@@ -1,8 +1,26 @@
+export type {
+  AuditEntryView,
+  AuditChainResponse,
+  DashboardResponse,
+  AppointmentReportRowView,
+  FinancialReportRowView,
+} from '@serena/contracts';
+import type {
+  AppointmentReportRowView,
+  AuditChainResponse,
+  DashboardResponse,
+  FinancialReportRowView,
+} from '@serena/contracts';
 /** Endpoints usados pelo painel da psicóloga (tipados por @serena/contracts). */
 import {
   apiFetch,
   appointmentListResponseSchema,
+  appointmentReportListSchema,
+  auditChainResponseSchema,
+  auditListResponseSchema,
   cancellationPreviewResponseSchema,
+  dashboardResponseSchema,
+  financialReportListSchema,
   loginResponseSchema,
   meResponseSchema,
   packageListResponseSchema,
@@ -13,6 +31,7 @@ import {
   professionalResponseSchema,
   sessionGrantedSchema,
   type AppointmentView,
+  type AuditListResponse,
   type CancellationPreviewResponse,
   type LoginResponse,
   type MeResponse,
@@ -233,4 +252,51 @@ export function formatWhenLocal(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(d);
+}
+
+// --- dashboard, relatórios e auditoria (F4.1/F4.2) ---
+
+export async function fetchDashboard(): Promise<DashboardResponse> {
+  return dashboardResponseSchema.parse(await apiFetch<unknown>(`${V1}/dashboard`));
+}
+
+export async function fetchAuditChain(): Promise<AuditChainResponse> {
+  return auditChainResponseSchema.parse(await apiFetch<unknown>(`${V1}/audit/chain`));
+}
+
+export async function fetchAuditTrail(options?: {
+  before?: string;
+  entityId?: string;
+  limit?: number;
+}): Promise<AuditListResponse> {
+  const qs = new URLSearchParams();
+  if (options?.before) qs.set('before', options.before);
+  if (options?.entityId) qs.set('entityId', options.entityId);
+  if (options?.limit) qs.set('limit', String(options.limit));
+  const suffix = qs.size > 0 ? `?${qs}` : '';
+  return auditListResponseSchema.parse(await apiFetch<unknown>(`${V1}/audit${suffix}`));
+}
+
+export async function fetchAppointmentsReport(
+  from: Date,
+  to: Date,
+): Promise<AppointmentReportRowView[]> {
+  const qs = `?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+  const raw = await apiFetch<unknown>(`${V1}/reports/appointments${qs}`);
+  return appointmentReportListSchema.parse((raw as { items: unknown }).items);
+}
+
+export async function fetchFinancialReport(
+  from: Date,
+  to: Date,
+): Promise<FinancialReportRowView[]> {
+  const qs = `?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+  const raw = await apiFetch<unknown>(`${V1}/reports/financial${qs}`);
+  return financialReportListSchema.parse((raw as { items: unknown }).items);
+}
+
+/** URL de exportação CSV (âncora com download — cookie de sessão vai junto). */
+export function reportCsvUrl(kind: 'appointments' | 'financial', from: Date, to: Date): string {
+  const qs = `?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}&format=csv`;
+  return `${V1}/reports/${kind}${qs}`;
 }

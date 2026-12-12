@@ -83,13 +83,16 @@ test.describe('web-admin (/admin)', () => {
     await expect(page.getByText('Pacote Foco Semestral').first()).toBeVisible();
     await expect(page.getByText('R$ 700,00').first()).toBeVisible();
 
-    // Relatórios e notificações (fixtures sinalizados como demonstração).
+    // Relatórios REAIS (F4.3): indicadores do /v1/dashboard + exportação CSV.
     await page.getByRole('link', { name: 'Relatórios' }).click();
     await expect(page.getByRole('heading', { name: 'Relatórios' })).toBeVisible();
-    await expect(page.getByText('Atendimentos', { exact: true })).toBeVisible();
-    await expect(page.getByText('Pacientes Ativos')).toBeVisible();
-    await expect(page.getByText('Receita Total')).toBeVisible();
-    await expect(page.getByText('Evolução dos Atendimentos')).toBeVisible();
+    await expect(page.getByText('Atendimentos (próximos 7 dias)')).toBeVisible();
+    await expect(page.getByText('Pacientes ativos')).toBeVisible();
+    await expect(page.getByText('Créditos na carteira')).toBeVisible();
+    await expect(page.getByText('Pendências de fechamento').first()).toBeVisible();
+    await expect(page.getByText('Evolução dos Atendimentos (12 meses)')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'CSV atendimentos' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'CSV financeiro' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Notificações', exact: false }).click();
     await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();

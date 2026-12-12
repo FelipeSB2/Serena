@@ -7,6 +7,7 @@ import {
   CreditCard,
   LogOut,
   Package2,
+  ScrollText,
   Settings,
   UsersRound,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ const NAV = [
   { to: '/pacotes', label: 'Pacotes', icon: Package2 },
   { to: '/pagamentos', label: 'Pagamentos', icon: CreditCard },
   { to: '/relatorios', label: 'Relatórios', icon: ChartPie },
+  { to: '/auditoria', label: 'Auditoria', icon: ScrollText },
   { to: '/configuracoes', label: 'Configurações', icon: Settings },
 ] as const;
 
