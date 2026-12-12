@@ -1,8 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import { ApiError, apiFetch, twoFaSetupResponseSchema } from '@serena/contracts';
+import {
+  ApiError,
+  apiFetch,
+  twoFaSetupResponseSchema,
+  type NotificationPreferencesResponse,
+} from '@serena/contracts';
 import {
   Alert,
   Badge,
@@ -15,7 +20,13 @@ import {
   Input,
 } from '@serena/ui';
 import { useAuth } from '../auth';
-import { changePassword, fetchMyPatientProfile, resendEmailVerification } from '../api';
+import {
+  changePassword,
+  fetchMyPatientProfile,
+  fetchNotificationPreferences,
+  resendEmailVerification,
+  updateNotificationPreferences,
+} from '../api';
 
 type TwoFaSetup = { secret: string; otpauthUrl: string };
 
@@ -26,6 +37,40 @@ export function ProfileScreen() {
   const resend = useMutation({
     mutationFn: () => resendEmailVerification(user?.email ?? ''),
     onSuccess: () => void reload(),
+  });
+
+  // --- preferências de notificação (F5.1, D-12: só lembretes são desativáveis) ---
+  const queryClient = useQueryClient();
+  const prefs = useQuery({
+    queryKey: ['notification-preferences'],
+    queryFn: fetchNotificationPreferences,
+  });
+  const [prefsError, setPrefsError] = useState<string | null>(null);
+  const savePrefs = useMutation({
+    mutationFn: (remindersEnabled: boolean) => updateNotificationPreferences(remindersEnabled),
+    // Otimista: o toggle responde na hora; o servidor confirma (ou desfaz) em seguida.
+    onMutate: async (remindersEnabled) => {
+      await queryClient.cancelQueries({ queryKey: ['notification-preferences'] });
+      const previous = queryClient.getQueryData<NotificationPreferencesResponse>([
+        'notification-preferences',
+      ]);
+      queryClient.setQueryData<NotificationPreferencesResponse>(['notification-preferences'], {
+        preferences: {
+          patientId: previous?.preferences.patientId ?? '',
+          remindersEnabled,
+        },
+      });
+      return { previous };
+    },
+    onError: (err, _remindersEnabled, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['notification-preferences'], context.previous);
+      }
+      setPrefsError(
+        err instanceof ApiError ? err.message : 'Não foi possível salvar a preferência.',
+      );
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['notification-preferences'] }),
   });
 
   // --- troca de senha ---
@@ -159,6 +204,32 @@ export function ProfileScreen() {
             </Link>
           </div>
         )}
+      </Card>
+
+      <Card>
+        <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Notificações</p>
+        <label htmlFor="reminders-enabled" className="mt-3 flex items-center justify-between gap-3">
+          <span className="text-sm">
+            <span className="font-semibold text-ink">Lembretes de sessão</span>
+            <span className="block text-ink-muted">Um e-mail antes de cada sessão agendada.</span>
+          </span>
+          <input
+            id="reminders-enabled"
+            type="checkbox"
+            className="h-5 w-5 shrink-0 accent-primary"
+            checked={prefs.data?.preferences.remindersEnabled ?? true}
+            disabled={!prefs.data || savePrefs.isPending}
+            onChange={(e) => savePrefs.mutate(e.target.checked)}
+          />
+        </label>
+        <p className="mt-2 text-xs text-ink-muted">
+          Mensagens importantes — confirmações, pagamentos e prazos — são sempre enviadas.
+        </p>
+        {prefsError ? (
+          <Alert tone="error" className="mt-3">
+            {prefsError}
+          </Alert>
+        ) : null}
       </Card>
 
       <Card>

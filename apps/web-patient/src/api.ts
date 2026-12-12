@@ -8,6 +8,7 @@ import {
   creditBalanceResponseSchema,
   loginResponseSchema,
   meResponseSchema,
+  notificationPreferencesResponseSchema,
   packageListResponseSchema,
   patientCreatedSchema,
   patientResponseSchema,
@@ -20,6 +21,7 @@ import {
   type CreditBalanceResponse,
   type LoginResponse,
   type MeResponse,
+  type NotificationPreferencesResponse,
   type PackageTemplate,
   type Patient,
   type PatientCreated,
@@ -186,6 +188,25 @@ export const APPOINTMENT_STATUS_LABEL: Record<AppointmentView['status'], string>
   NO_SHOW: 'Falta',
   CANCELLED: 'Cancelado',
 };
+
+// --- preferências de notificação (F5.1, D-12) ---
+
+export async function fetchNotificationPreferences(): Promise<NotificationPreferencesResponse> {
+  return notificationPreferencesResponseSchema.parse(
+    await apiFetch<unknown>(`${V1}/notifications/preferences`),
+  );
+}
+
+export async function updateNotificationPreferences(
+  remindersEnabled: boolean,
+): Promise<NotificationPreferencesResponse> {
+  return notificationPreferencesResponseSchema.parse(
+    await apiFetch<unknown>(`${V1}/notifications/preferences`, {
+      method: 'PATCH',
+      body: { remindersEnabled },
+    }),
+  );
+}
 
 /** 'sábado, 15/12/2026 às 09:00' (fuso de São Paulo — público do produto). */
 export function formatWhenLocal(iso: string): string {
