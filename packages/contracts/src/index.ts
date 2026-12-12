@@ -556,6 +556,65 @@ export const auditChainResponseSchema = z.object({
 });
 export type AuditChainResponse = z.infer<typeof auditChainResponseSchema>;
 
+// ---------------------------------------------------------------------------
+// F4.2 — dashboard (M13): indicadores, próximos, pendências e relatórios.
+// ---------------------------------------------------------------------------
+
+export const upcomingAppointmentSchema = z.object({
+  appointmentId: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  patientName: z.string(),
+  status: z.string(),
+});
+export type UpcomingAppointmentView = z.infer<typeof upcomingAppointmentSchema>;
+
+export const overdueSessionSchema = z.object({
+  appointmentId: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  patientName: z.string(),
+});
+export type OverdueSessionView = z.infer<typeof overdueSessionSchema>;
+
+export const dashboardSummarySchema = z.object({
+  appointmentsToday: z.number().int(),
+  appointmentsNext7Days: z.number().int(),
+  activePatients: z.number().int(),
+  purchasesPendingPayment: z.number().int(),
+  activePackages: z.number().int(),
+  expiringPackages: z.number().int(),
+  walletCredits: z.number().int(),
+  overdueSessionsCount: z.number().int(),
+});
+export type DashboardSummaryView = z.infer<typeof dashboardSummarySchema>;
+
+export const dashboardResponseSchema = z.object({
+  summary: dashboardSummarySchema,
+  upcoming: z.array(upcomingAppointmentSchema),
+  overdue: z.array(overdueSessionSchema),
+});
+export type DashboardResponse = z.infer<typeof dashboardResponseSchema>;
+
+export const appointmentReportRowSchema = z.object({
+  appointmentId: z.string(),
+  date: z.string(),
+  status: z.string(),
+  origin: z.string(),
+  patientId: z.string(),
+  patientName: z.string(),
+});
+export type AppointmentReportRowView = z.infer<typeof appointmentReportRowSchema>;
+
+export const financialReportRowSchema = z.object({
+  paymentId: z.string(),
+  confirmedAt: z.string(),
+  patientName: z.string(),
+  packageName: z.string(),
+  amountCents: z.number().int(),
+});
+export type FinancialReportRowView = z.infer<typeof financialReportRowSchema>;
+
 export { apiFetch, ApiError } from './client';
 export type { ApiFetchOptions } from './client';
 export * from './format';

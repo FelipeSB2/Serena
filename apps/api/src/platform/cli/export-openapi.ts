@@ -45,6 +45,9 @@ import {
   cancellationPreviewResponseSchema,
   auditListResponseSchema,
   auditChainResponseSchema,
+  dashboardResponseSchema,
+  appointmentReportRowSchema,
+  financialReportRowSchema,
   registerBodySchema,
   sessionGrantedSchema,
   twoFaActivateResponseSchema,
@@ -127,6 +130,9 @@ const schemas: Record<string, Schema> = {
   CancellationPolicyResponse: json(cancellationPolicyResponseSchema),
   AppointmentCreated: json(appointmentCreatedSchema),
   AppointmentView: json(appointmentViewSchema),
+  DashboardResponse: json(dashboardResponseSchema),
+  AppointmentReportRow: json(appointmentReportRowSchema),
+  FinancialReportRow: json(financialReportRowSchema),
   AuditListResponse: json(auditListResponseSchema),
   AuditChainResponse: json(auditChainResponseSchema),
   AppointmentListResponse: json(appointmentListResponseSchema),
@@ -1298,6 +1304,79 @@ const paths: Record<string, Record<string, unknown>> = {
       ],
     }),
   },
+  '/v1/dashboard': {
+    get: op({
+      tag: 'dashboard',
+      summary: 'Indicadores, próximos atendimentos e pendências de fechamento (somente leitura).',
+      role: 'profissional',
+      sec: true,
+      res: 'DashboardResponse',
+    }),
+  },
+  '/v1/reports/appointments': {
+    get: op({
+      tag: 'dashboard',
+      summary: 'Relatório de atendimentos do período (json) ou exportação CSV (format=csv).',
+      role: 'profissional',
+      sec: true,
+      res: 'AppointmentReportRow',
+      params: [
+        {
+          name: 'from',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Início inclusive (default: agora - 30 dias).',
+        },
+        {
+          name: 'to',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Fim exclusivo (default: agora + 30 dias).',
+        },
+        {
+          name: 'format',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', enum: ['json', 'csv'] },
+          description: 'csv devolve text/csv (BOM, ;).',
+        },
+      ],
+    }),
+  },
+  '/v1/reports/financial': {
+    get: op({
+      tag: 'dashboard',
+      summary: 'Pagamentos confirmados do período (json) ou exportação CSV (format=csv).',
+      role: 'profissional',
+      sec: true,
+      res: 'FinancialReportRow',
+      params: [
+        {
+          name: 'from',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Início inclusive (default: agora - 30 dias).',
+        },
+        {
+          name: 'to',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Fim exclusivo (default: agora + 30 dias).',
+        },
+        {
+          name: 'format',
+          in: 'query',
+          required: false,
+          schema: { type: 'string', enum: ['json', 'csv'] },
+          description: 'csv devolve text/csv (BOM, ;).',
+        },
+      ],
+    }),
+  },
   '/v1/audit': {
     get: op({
       tag: 'audit',
@@ -1365,7 +1444,7 @@ const doc = {
   openapi: '3.1.0',
   info: {
     title: 'Serena API',
-    version: '1.5.0',
+    version: '1.6.0',
     description:
       'API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). ' +
       'Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). ' +
@@ -1390,6 +1469,10 @@ const doc = {
     {
       name: 'audit',
       description: 'Trilha imutável de ações administrativas com cadeia de hash (F4.1).',
+    },
+    {
+      name: 'dashboard',
+      description: 'Indicadores, relatórios e exportações — somente leitura (F4.2).',
     },
     { name: 'platform', description: 'Saúde da API.' },
   ],

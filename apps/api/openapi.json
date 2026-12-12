@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serena API",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "description": "API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). Não descreve as rotas HTML (/ , /app, /admin) nem as ferramentas de sandbox (dev). Artefato gerado por `pnpm --filter @serena/api export:openapi` — o CI compara com o commitado."
   },
   "servers": [
@@ -55,6 +55,10 @@
     {
       "name": "audit",
       "description": "Trilha imutável de ações administrativas com cadeia de hash (F4.1)."
+    },
+    {
+      "name": "dashboard",
+      "description": "Indicadores, relatórios e exportações — somente leitura (F4.2)."
     },
     {
       "name": "platform",
@@ -1878,6 +1882,196 @@
           "origin",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "object",
+            "properties": {
+              "appointmentsToday": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "appointmentsNext7Days": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "activePatients": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "purchasesPendingPayment": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "activePackages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "expiringPackages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "walletCredits": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "overdueSessionsCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "appointmentsToday",
+              "appointmentsNext7Days",
+              "activePatients",
+              "purchasesPendingPayment",
+              "activePackages",
+              "expiringPackages",
+              "walletCredits",
+              "overdueSessionsCount"
+            ],
+            "additionalProperties": false
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "appointmentId": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "patientName": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "appointmentId",
+                "startsAt",
+                "endsAt",
+                "patientName",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "overdue": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "appointmentId": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "patientName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "appointmentId",
+                "startsAt",
+                "endsAt",
+                "patientName"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "summary",
+          "upcoming",
+          "overdue"
+        ],
+        "additionalProperties": false
+      },
+      "AppointmentReportRow": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "patientName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointmentId",
+          "date",
+          "status",
+          "origin",
+          "patientId",
+          "patientName"
+        ],
+        "additionalProperties": false
+      },
+      "FinancialReportRow": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string"
+          },
+          "confirmedAt": {
+            "type": "string"
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "paymentId",
+          "confirmedAt",
+          "patientName",
+          "packageName",
+          "amountCents"
         ],
         "additionalProperties": false
       },
@@ -6338,6 +6532,172 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AppointmentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/dashboard": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Indicadores, próximos atendimentos e pendências de fechamento (somente leitura).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/reports/appointments": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Relatório de atendimentos do período (json) ou exportação CSV (format=csv).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Início inclusive (default: agora - 30 dias)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Fim exclusivo (default: agora + 30 dias)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            },
+            "description": "csv devolve text/csv (BOM, ;)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentReportRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/reports/financial": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Pagamentos confirmados do período (json) ou exportação CSV (format=csv).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Início inclusive (default: agora - 30 dias)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Fim exclusivo (default: agora + 30 dias)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            },
+            "description": "csv devolve text/csv (BOM, ;)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialReportRow"
                 }
               }
             }

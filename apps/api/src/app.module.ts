@@ -28,6 +28,8 @@ import {
   AUDIT_TOKENS,
 } from './modules/audit/public-api';
 import type { AuditRecorder } from './modules/audit/public-api';
+import { DashboardModule } from './modules/dashboard/public-api';
+import { DASHBOARD_TOKENS } from './modules/dashboard/public-api';
 import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
@@ -133,6 +135,21 @@ function patientDirectoryProvider(): Provider {
       return {
         getPatientContactEmail: async (patientId: string) =>
           (await repo.findById(patientId))?.email ?? null,
+      };
+    },
+  };
+}
+
+/** F4.2: fuso IANA da profissional para o dashboard (indicadores diários/semanais). */
+function dashboardTimezoneProvider(): Provider {
+  return {
+    provide: DASHBOARD_TOKENS.TIMEZONE_DIRECTORY,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database) => {
+      const repo = new PgProfessionalsRepository(db);
+      return {
+        getTimezone: async (professionalId: string) =>
+          (await repo.findById(professionalId))?.timezone ?? null,
       };
     },
   };
@@ -403,6 +420,7 @@ export class AppModule {
           pendingExpiryDays: config.purchasePendingExpiryDays,
         }),
         AuditModule.register(),
+        DashboardModule.register({ timezoneDirectoryProvider: dashboardTimezoneProvider() }),
       ],
       providers,
     };
