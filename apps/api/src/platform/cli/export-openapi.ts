@@ -48,6 +48,8 @@ import {
   dashboardResponseSchema,
   appointmentReportRowSchema,
   financialReportRowSchema,
+  notificationPreferencesResponseSchema,
+  notificationPreferencesBodySchema,
   registerBodySchema,
   sessionGrantedSchema,
   twoFaActivateResponseSchema,
@@ -135,6 +137,8 @@ const schemas: Record<string, Schema> = {
   FinancialReportRow: json(financialReportRowSchema),
   AuditListResponse: json(auditListResponseSchema),
   AuditChainResponse: json(auditChainResponseSchema),
+  NotificationPreferencesResponse: json(notificationPreferencesResponseSchema),
+  NotificationPreferencesBody: json(notificationPreferencesBodySchema),
   AppointmentListResponse: json(appointmentListResponseSchema),
   AppointmentDetailResponse: json(appointmentDetailResponseSchema),
   CancellationPreviewResponse: json(cancellationPreviewResponseSchema),
@@ -1439,12 +1443,32 @@ const paths: Record<string, Record<string, unknown>> = {
       res: 'AuditChainResponse',
     }),
   },
+  '/v1/notifications/preferences': {
+    get: op({
+      tag: 'notifications',
+      summary: 'Preferências de notificação do paciente autenticado (D-12).',
+      role: 'paciente',
+      sec: true,
+      res: 'NotificationPreferencesResponse',
+      extra: { 404: { description: 'Cadastro de paciente não encontrado.' } },
+    }),
+    patch: op({
+      tag: 'notifications',
+      summary:
+        'Atualiza preferências (somente remindersEnabled — transacionais nunca se desligam, D-12).',
+      role: 'paciente',
+      sec: true,
+      body: 'NotificationPreferencesBody',
+      res: 'NotificationPreferencesResponse',
+      extra: { 404: { description: 'Cadastro de paciente não encontrado.' } },
+    }),
+  },
 };
 const doc = {
   openapi: '3.1.0',
   info: {
     title: 'Serena API',
-    version: '1.6.0',
+    version: '1.7.0',
     description:
       'API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). ' +
       'Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). ' +
@@ -1469,6 +1493,10 @@ const doc = {
     {
       name: 'audit',
       description: 'Trilha imutável de ações administrativas com cadeia de hash (F4.1).',
+    },
+    {
+      name: 'notifications',
+      description: 'Preferências de notificação do paciente — lembretes desativáveis (D-12, F5.1).',
     },
     {
       name: 'dashboard',

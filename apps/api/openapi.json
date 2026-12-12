@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serena API",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). Não descreve as rotas HTML (/ , /app, /admin) nem as ferramentas de sandbox (dev). Artefato gerado por `pnpm --filter @serena/api export:openapi` — o CI compara com o commitado."
   },
   "servers": [
@@ -55,6 +55,10 @@
     {
       "name": "audit",
       "description": "Trilha imutável de ações administrativas com cadeia de hash (F4.1)."
+    },
+    {
+      "name": "notifications",
+      "description": "Preferências de notificação do paciente — lembretes desativáveis (D-12, F5.1)."
     },
     {
       "name": "dashboard",
@@ -2206,6 +2210,45 @@
           "checked",
           "brokenAt",
           "brokenWhy"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationPreferencesResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "preferences": {
+            "type": "object",
+            "properties": {
+              "patientId": {
+                "type": "string"
+              },
+              "remindersEnabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "patientId",
+              "remindersEnabled"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "preferences"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationPreferencesBody": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "remindersEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "remindersEnabled"
         ],
         "additionalProperties": false
       },
@@ -6832,6 +6875,84 @@
           },
           "401": {
             "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/notifications/preferences": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Preferências de notificação do paciente autenticado (D-12).",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Cadastro de paciente não encontrado."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Atualiza preferências (somente remindersEnabled — transacionais nunca se desligam, D-12).",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferencesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Cadastro de paciente não encontrado."
           }
         }
       }

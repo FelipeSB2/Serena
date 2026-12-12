@@ -36,6 +36,30 @@ export interface NotificationRepository {
     id: string,
     params: { attempts: number; dead: boolean; nextAttemptAt: Date; error: string },
   ): Promise<void>;
+  // --- F5.1 (M11 timers, D-12): lembretes e preferências ---
+  /**
+   * Cancela lembretes ainda NÃO enviados cuja `dedupe_key` começa com o prefixo
+   * (ex.: `apt-reminder:<appointmentId>:`). Só atinge `PENDING` — `SENDING` pode
+   * estar em voo e não é perseguido. Retorna quantas linhas cancelou.
+   */
+  cancelPendingByDedupePrefix(prefix: string): Promise<number>;
+  /** Preferências do paciente (D-12). `null` = sem linha ⇒ defaults (lembretes ON). */
+  getPreferences(patientId: string): Promise<NotificationPreferences | null>;
+  /** Cria/atualiza a preferência (upsert). */
+  upsertPreferences(p: {
+    patientId: string;
+    remindersEnabled: boolean;
+    updatedAt: Date;
+    updatedBy: string;
+  }): Promise<NotificationPreferences>;
+}
+
+/** Preferências de notificação do paciente (D-12): só lembretes são desativáveis. */
+export interface NotificationPreferences {
+  patientId: string;
+  remindersEnabled: boolean;
+  updatedAt: Date;
+  updatedBy: string;
 }
 
 /**

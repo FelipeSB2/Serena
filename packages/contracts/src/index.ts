@@ -549,6 +549,24 @@ export const auditChainResponseSchema = z.object({
 export type AuditChainResponse = z.infer<typeof auditChainResponseSchema>;
 
 // ---------------------------------------------------------------------------
+// F5.1 — notifications (M11): preferências do paciente (D-12 — só lembretes
+// são desativáveis; transacionais nunca).
+// ---------------------------------------------------------------------------
+
+export const notificationPreferencesResponseSchema = z.object({
+  preferences: z.object({
+    patientId: z.string(),
+    remindersEnabled: z.boolean(),
+  }),
+});
+export type NotificationPreferencesResponse = z.infer<typeof notificationPreferencesResponseSchema>;
+
+export const notificationPreferencesBodySchema = z.object({
+  remindersEnabled: z.boolean(),
+});
+export type NotificationPreferencesBody = z.infer<typeof notificationPreferencesBodySchema>;
+
+// ---------------------------------------------------------------------------
 // F4.2 — dashboard (M13): indicadores, próximos, pendências e relatórios.
 // ---------------------------------------------------------------------------
 

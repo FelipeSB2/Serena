@@ -38,6 +38,7 @@ import {
   OnAppointmentBooked,
   OnAppointmentCancelled,
   OnAppointmentRescheduled,
+  OnCancelAppointmentReminder,
   OnEmailVerificationRequested,
   OnPasswordResetRequested,
   OnPurchaseActivated,
@@ -45,6 +46,8 @@ import {
   OnPurchasePendingExpiryWarning,
   OnPurchaseRequested,
   OnPatientRegistered,
+  OnRescheduleAppointmentReminder,
+  OnScheduleAppointmentReminder,
   APPOINTMENT_AWAITING_EVENT,
   APPOINTMENT_BOOKED_EVENT,
   APPOINTMENT_CANCELLED_EVENT,
@@ -57,9 +60,10 @@ import {
   PURCHASE_REQUESTED_EVENT,
 } from './modules/notifications/public-api';
 import type { EnqueueNotification } from './modules/notifications/public-api';
+import { PgNotificationRepository } from './modules/notifications/public-api';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TOKENS } from './modules/shared-kernel/public-api';
-import type { EventHandlerRegistry, Logger } from './modules/shared-kernel/public-api';
+import type { Clock, EventHandlerRegistry, Logger } from './modules/shared-kernel/public-api';
 import type { AppConfig } from './platform/config/config';
 import { PlatformModule } from './platform/platform.module';
 
@@ -73,6 +77,8 @@ const PURCHASE_EMAIL_HANDLERS = Symbol('PurchaseEmailHandlersRegistration');
 const PATIENT_INVITE_HANDLER = Symbol('PatientInviteHandlerRegistration');
 /** Registros dos consumidores de eventos de agendamento (F3.4 — e-mails de sessão). */
 const APPOINTMENT_EMAIL_HANDLERS = Symbol('AppointmentEmailHandlersRegistration');
+/** F5.1: lembretes com send_at — agenda no book, troca na remarcação, cancela no cancelamento. */
+const APPOINTMENT_REMINDER_HANDLERS = Symbol('AppointmentReminderHandlersRegistration');
 /** F4.1: consumidores de eventos de JOB com efeito financeiro (trilha de auditoria). */
 const AUDIT_JOB_EVENT_HANDLERS = Symbol('AuditJobEventHandlersRegistration');
 
@@ -345,6 +351,69 @@ export class AppModule {
             APPOINTMENT_AWAITING_EVENT,
             OnAppointmentAwaitingReschedule.HANDLER_NAME,
             (e) => awaiting.handle(e),
+          );
+          return true;
+        },
+      },
+      {
+        // F5.1 (M11 timers, D-12): lembrete da sessão com send_at = início −
+        // REMINDER_LEAD_HOURS (default 24 h); cancelado por dedupe no
+        // cancelamento/aguardando-remarcação; trocado pelo novo horário na
+        // remarcação. Respeita a preferência do paciente (lembretes desligáveis).
+        provide: APPOINTMENT_REMINDER_HANDLERS,
+        inject: [
+          TOKENS.EVENT_HANDLER_REGISTRY,
+          NOTIFICATION_TOKENS.REPOSITORY,
+          NOTIFICATION_TOKENS.ENQUEUE,
+          NOTIFICATION_TOKENS.PATIENT_DIRECTORY,
+          NOTIFICATION_TOKENS.PROFESSIONAL_DIRECTORY,
+          TOKENS.CLOCK,
+        ],
+        useFactory: (
+          registry: EventHandlerRegistry,
+          repo: PgNotificationRepository,
+          enqueue: EnqueueNotification,
+          patients: { getPatientContactEmail(patientId: string): Promise<string | null> },
+          timezones: { getTimezone(professionalId: string): Promise<string | null> },
+          clock: Clock,
+        ) => {
+          const lead = config.reminderLeadHours;
+          const schedule = new OnScheduleAppointmentReminder(
+            repo,
+            enqueue,
+            patients,
+            timezones,
+            clock,
+            lead,
+          );
+          registry.register(
+            APPOINTMENT_BOOKED_EVENT,
+            OnScheduleAppointmentReminder.HANDLER_NAME,
+            (e) => schedule.handle(e),
+          );
+          const resched = new OnRescheduleAppointmentReminder(
+            repo,
+            enqueue,
+            patients,
+            timezones,
+            clock,
+            lead,
+          );
+          registry.register(
+            APPOINTMENT_RESCHEDULED_EVENT,
+            OnRescheduleAppointmentReminder.HANDLER_NAME,
+            (e) => resched.handle(e),
+          );
+          const cancel = new OnCancelAppointmentReminder(repo);
+          registry.register(
+            APPOINTMENT_CANCELLED_EVENT,
+            OnCancelAppointmentReminder.HANDLER_NAME,
+            (e) => cancel.handle(e),
+          );
+          registry.register(
+            APPOINTMENT_AWAITING_EVENT,
+            OnCancelAppointmentReminder.HANDLER_NAME,
+            (e) => cancel.handle(e),
           );
           return true;
         },

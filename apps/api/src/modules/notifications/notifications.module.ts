@@ -9,13 +9,17 @@ import {
   type Logger,
   type TransactionManager,
 } from '../shared-kernel/public-api';
+import type { PatientRepository } from '../patients/public-api';
+import { PgPatientsRepository } from '../patients/public-api';
 import { EnqueueNotification } from './application/enqueue-notification';
 import type { NotificationChannel } from './application/ports';
+import { GetNotificationPreferences } from './application/notification-preferences';
+import { UpdateNotificationPreferences } from './application/notification-preferences';
 import { SendDueNotifications } from './application/send-due-notifications';
 import { PgNotificationRepository } from './infrastructure/pg-notification-repository';
+import { NotificationsController } from './interface/notifications.controller';
 import { NOTIFICATION_TOKENS } from './public-api';
 
-const REPOSITORY = Symbol('NotificationRepository');
 const JOB_REGISTRATION = Symbol('NotificationJobRegistration');
 
 @Module({})
@@ -30,23 +34,31 @@ export class NotificationsModule {
     return {
       module: NotificationsModule,
       global: true, // expõe a API de enfileiramento a qualquer módulo (via tokens da public-api)
+      controllers: [NotificationsController],
       providers: [
         options.channelProvider,
         {
-          provide: REPOSITORY,
+          provide: NOTIFICATION_TOKENS.REPOSITORY,
           inject: [TOKENS.DATABASE],
           useFactory: (db: Database) => new PgNotificationRepository(db),
         },
         {
+          // Porta estrutural p/ patients (D-09: cadastro mais recente do usuário) —
+          // mesmo padrão de purchases/credits ('PURCHASES_PATIENTS'/'CREDITS_PATIENTS').
+          provide: 'NOTIFICATIONS_PATIENTS',
+          inject: [TOKENS.DATABASE],
+          useFactory: (db: Database): PatientRepository => new PgPatientsRepository(db),
+        },
+        {
           provide: NOTIFICATION_TOKENS.ENQUEUE,
-          inject: [REPOSITORY, TOKENS.ID_GENERATOR, TOKENS.CLOCK],
+          inject: [NOTIFICATION_TOKENS.REPOSITORY, TOKENS.ID_GENERATOR, TOKENS.CLOCK],
           useFactory: (repo: PgNotificationRepository, ids: IdGenerator, clock: Clock) =>
             new EnqueueNotification(repo, ids, clock),
         },
         {
           provide: NOTIFICATION_TOKENS.SEND_DUE,
           inject: [
-            REPOSITORY,
+            NOTIFICATION_TOKENS.REPOSITORY,
             NOTIFICATION_TOKENS.CHANNEL,
             TOKENS.TRANSACTION_MANAGER,
             TOKENS.CLOCK,
@@ -59,6 +71,17 @@ export class NotificationsModule {
             clock: Clock,
             logger: Logger,
           ) => new SendDueNotifications(repo, ch, txm, clock, logger),
+        },
+        {
+          provide: NOTIFICATION_TOKENS.GET_PREFERENCES,
+          inject: [NOTIFICATION_TOKENS.REPOSITORY],
+          useFactory: (repo: PgNotificationRepository) => new GetNotificationPreferences(repo),
+        },
+        {
+          provide: NOTIFICATION_TOKENS.UPDATE_PREFERENCES,
+          inject: [NOTIFICATION_TOKENS.REPOSITORY, TOKENS.CLOCK],
+          useFactory: (repo: PgNotificationRepository, clock: Clock) =>
+            new UpdateNotificationPreferences(repo, clock),
         },
         {
           // Registro do job de envio (efeito colateral intencional na criação do provider).
@@ -78,6 +101,7 @@ export class NotificationsModule {
         NOTIFICATION_TOKENS.ENQUEUE,
         NOTIFICATION_TOKENS.SEND_DUE,
         NOTIFICATION_TOKENS.CHANNEL,
+        NOTIFICATION_TOKENS.REPOSITORY,
         JOB_REGISTRATION,
       ],
     };

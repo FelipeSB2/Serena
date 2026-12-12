@@ -41,6 +41,7 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   sandboxToolsEnabled: false,
   sandboxRepoPath: '',
   purchasePendingExpiryDays: 7,
+  reminderLeadHours: 24,
   ...over,
 });
 

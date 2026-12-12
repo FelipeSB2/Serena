@@ -34,6 +34,19 @@ export {
   OnAppointmentRescheduled,
   formatLocalDateTime,
 } from './application/on-appointment-events';
+export {
+  OnCancelAppointmentReminder,
+  OnRescheduleAppointmentReminder,
+  OnScheduleAppointmentReminder,
+  parseReminderEvent,
+  reminderDedupeKey,
+  reminderDedupePrefix,
+} from './application/on-appointment-reminder';
+export {
+  GetNotificationPreferences,
+  UpdateNotificationPreferences,
+} from './application/notification-preferences';
+export type { NotificationPreferences } from './application/ports';
 export { SendDueNotifications } from './application/send-due-notifications';
 export type { SendDueOptions } from './application/send-due-notifications';
 export { PgNotificationRepository } from './infrastructure/pg-notification-repository';
@@ -46,7 +59,10 @@ export const NOTIFICATION_TOKENS = {
   CHANNEL: Symbol('NotificationChannel'),
   ENQUEUE: Symbol('EnqueueNotification'),
   SEND_DUE: Symbol('SendDueNotifications'),
+  REPOSITORY: Symbol('NotificationRepository'),
   RECIPIENT_DIRECTORY: Symbol('RecipientDirectory'),
   PATIENT_DIRECTORY: Symbol('PatientContactDirectory'),
   PROFESSIONAL_DIRECTORY: Symbol('ProfessionalTimezoneDirectory'),
+  GET_PREFERENCES: Symbol('GetNotificationPreferences'),
+  UPDATE_PREFERENCES: Symbol('UpdateNotificationPreferences'),
 } as const;

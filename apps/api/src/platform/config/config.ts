@@ -54,6 +54,13 @@ const schema = z.object({
   SANDBOX_REPO_PATH: z.string().default(''),
   // purchases (F2.3, D-13): dias até uma compra pendente de pagamento expirar.
   PURCHASE_PENDING_EXPIRY_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  // notifications (F5.1, D-12): antecedência do lembrete de sessão, em horas.
+  REMINDER_LEAD_HOURS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .default(24),
 });
 
 export interface AppConfig {
@@ -79,6 +86,7 @@ export interface AppConfig {
   sandboxToolsEnabled: boolean;
   sandboxRepoPath: string;
   purchasePendingExpiryDays: number;
+  reminderLeadHours: number;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -112,5 +120,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sandboxToolsEnabled: c.SANDBOX_TOOLS_ENABLED,
     sandboxRepoPath: c.SANDBOX_REPO_PATH,
     purchasePendingExpiryDays: c.PURCHASE_PENDING_EXPIRY_DAYS,
+    reminderLeadHours: c.REMINDER_LEAD_HOURS,
   };
 }

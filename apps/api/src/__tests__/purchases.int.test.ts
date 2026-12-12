@@ -80,6 +80,7 @@ function baseConfig() {
     sandboxToolsEnabled: false,
     sandboxRepoPath: '',
     purchasePendingExpiryDays: 7,
+    reminderLeadHours: 24,
   };
 }
 

@@ -1,4 +1,4 @@
-export type NotificationStatus = 'PENDING' | 'SENDING' | 'SENT' | 'DEAD';
+export type NotificationStatus = 'PENDING' | 'SENDING' | 'SENT' | 'DEAD' | 'CANCELLED';
 
 export interface Notification {
   id: string;
@@ -149,6 +149,17 @@ const TEMPLATES: Record<string, Template> = {
       `Sua sessão de ${String(p.startsAtLocal)} precisa ser remarcada.\n\n` +
       'Seu crédito desta sessão foi devolvido e já está disponível — ele será usado quando o novo horário for definido.\n\n' +
       'Sua psicóloga entrará em contato para combinar o novo horário.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  // F5.1 (D-12): lembrete da sessão — criado com send_at = início − antecedência no
+  // agendamento; cancelado em cancelamento/remarcação. Neutro: só data e horário.
+  'scheduling.appointment-reminder': (p) => ({
+    subject: 'Serena — lembrete da sua sessão',
+    text:
+      'Este é um lembrete da sua sessão.\n\n' +
+      `Data e horário: ${String(p.startsAtLocal)}\n\n` +
+      'Se precisar remarcar ou cancelar, faça pelo aplicativo respeitando o prazo da política.\n' +
+      'Você pode desativar lembretes nas configurações de notificação do aplicativo.\n' +
       'Este e-mail não contém nenhum dado clínico.',
   }),
 };

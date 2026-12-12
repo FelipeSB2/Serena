@@ -1,6 +1,10 @@
 import type { Database } from '../../shared-kernel/public-api';
 import type { Notification, NotificationStatus } from '../domain/notification';
-import type { NewNotification, NotificationRepository } from '../application/ports';
+import type {
+  NewNotification,
+  NotificationPreferences,
+  NotificationRepository,
+} from '../application/ports';
 
 interface Row {
   id: string;
@@ -76,5 +80,68 @@ export class PgNotificationRepository implements NotificationRepository {
         WHERE id = $1`,
       [id, p.attempts, p.dead ? 'DEAD' : 'PENDING', p.nextAttemptAt, p.error],
     );
+  }
+
+  // --- F5.1 (M11 timers, D-12) ---
+
+  async cancelPendingByDedupePrefix(prefix: string): Promise<number> {
+    const res = await this.db.query(
+      `UPDATE notifications.notifications
+          SET status = 'CANCELLED'
+        WHERE status = 'PENDING' AND dedupe_key LIKE $1 || '%'`,
+      [prefix],
+    );
+    return res.rowCount ?? 0;
+  }
+
+  async getPreferences(patientId: string): Promise<NotificationPreferences | null> {
+    const { rows } = await this.db.query<{
+      patient_id: string;
+      reminders_enabled: boolean;
+      updated_at: Date;
+      updated_by: string;
+    }>(
+      `SELECT patient_id, reminders_enabled, updated_at, updated_by
+         FROM notifications.preferences WHERE patient_id = $1`,
+      [patientId],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      patientId: r.patient_id,
+      remindersEnabled: r.reminders_enabled,
+      updatedAt: r.updated_at,
+      updatedBy: r.updated_by,
+    };
+  }
+
+  async upsertPreferences(p: {
+    patientId: string;
+    remindersEnabled: boolean;
+    updatedAt: Date;
+    updatedBy: string;
+  }): Promise<NotificationPreferences> {
+    const { rows } = await this.db.query<{
+      patient_id: string;
+      reminders_enabled: boolean;
+      updated_at: Date;
+      updated_by: string;
+    }>(
+      `INSERT INTO notifications.preferences (patient_id, reminders_enabled, updated_at, updated_by)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (patient_id)
+         DO UPDATE SET reminders_enabled = EXCLUDED.reminders_enabled,
+                       updated_at = EXCLUDED.updated_at,
+                       updated_by = EXCLUDED.updated_by
+       RETURNING patient_id, reminders_enabled, updated_at, updated_by`,
+      [p.patientId, p.remindersEnabled, p.updatedAt, p.updatedBy],
+    );
+    const r = rows[0]!;
+    return {
+      patientId: r.patient_id,
+      remindersEnabled: r.reminders_enabled,
+      updatedAt: r.updated_at,
+      updatedBy: r.updated_by,
+    };
   }
 }
