@@ -107,6 +107,9 @@ const scheduleRoute = createRoute({
 const confirmedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/agendamento-confirmado',
+  validateSearch: (search: Record<string, unknown>): { when?: string } => ({
+    when: typeof search.when === 'string' ? search.when : undefined,
+  }),
   component: () => (
     <RequireAuth>
       <ConfirmedScreen />

@@ -3,6 +3,7 @@ export type {
   OutgoingEmail,
   RecipientDirectory,
   PatientContactDirectory,
+  ProfessionalTimezoneDirectory,
 } from './application/ports';
 export { EnqueueNotification } from './application/enqueue-notification';
 export type { EnqueueNotificationInput } from './application/enqueue-notification';
@@ -22,6 +23,17 @@ export {
 } from './application/on-purchase-pending-expiry-warning';
 export { OnPurchaseExpired, PURCHASE_EXPIRED_EVENT } from './application/on-purchase-expired';
 export { OnPatientRegistered, PATIENT_REGISTERED_EVENT } from './application/on-patient-registered';
+export {
+  APPOINTMENT_AWAITING_EVENT,
+  APPOINTMENT_BOOKED_EVENT,
+  APPOINTMENT_CANCELLED_EVENT,
+  APPOINTMENT_RESCHEDULED_EVENT,
+  OnAppointmentAwaitingReschedule,
+  OnAppointmentBooked,
+  OnAppointmentCancelled,
+  OnAppointmentRescheduled,
+  formatLocalDateTime,
+} from './application/on-appointment-events';
 export { SendDueNotifications } from './application/send-due-notifications';
 export type { SendDueOptions } from './application/send-due-notifications';
 export { PgNotificationRepository } from './infrastructure/pg-notification-repository';
@@ -36,4 +48,5 @@ export const NOTIFICATION_TOKENS = {
   SEND_DUE: Symbol('SendDueNotifications'),
   RECIPIENT_DIRECTORY: Symbol('RecipientDirectory'),
   PATIENT_DIRECTORY: Symbol('PatientContactDirectory'),
+  PROFESSIONAL_DIRECTORY: Symbol('ProfessionalTimezoneDirectory'),
 } as const;

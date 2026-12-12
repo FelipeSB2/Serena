@@ -2,6 +2,9 @@
 import {
   ApiError,
   apiFetch,
+  appointmentCreatedSchema,
+  appointmentListResponseSchema,
+  availabilitySlotsResponseSchema,
   creditBalanceResponseSchema,
   loginResponseSchema,
   meResponseSchema,
@@ -11,6 +14,9 @@ import {
   purchaseCreatedSchema,
   purchaseListResponseSchema,
   sessionGrantedSchema,
+  type AppointmentCreated,
+  type AppointmentView,
+  type AvailabilitySlotsResponse,
   type CreditBalanceResponse,
   type LoginResponse,
   type MeResponse,
@@ -138,4 +144,60 @@ export async function requestPurchase(input: {
     body: input,
   });
   return purchaseCreatedSchema.parse(raw);
+}
+
+// --- agendamento (F3.3/F3.4) ---
+
+/** Grade de horários do dia (duração vem do pacote — D-01). */
+export async function fetchAvailabilitySlots(
+  date: string,
+  durationMin: number,
+): Promise<AvailabilitySlotsResponse> {
+  const raw = await apiFetch<unknown>(
+    `${V1}/availability/slots?date=${encodeURIComponent(date)}&durationMin=${durationMin}`,
+  );
+  return availabilitySlotsResponseSchema.parse(raw);
+}
+
+/** Agendamento atômico — Idempotency-Key OBRIGATÓRIA (reenvio devolve o mesmo). */
+export async function bookAppointment(input: {
+  startsAt: string;
+  durationMin: number;
+}): Promise<AppointmentCreated> {
+  const raw = await apiFetch<unknown>(`${V1}/appointments`, {
+    method: 'POST',
+    body: input,
+    headers: { 'idempotency-key': crypto.randomUUID() },
+  });
+  return appointmentCreatedSchema.parse(raw);
+}
+
+/** Agendamentos do paciente autenticado (mais recentes primeiro). */
+export async function fetchMyAppointments(): Promise<AppointmentView[]> {
+  return appointmentListResponseSchema.parse(await apiFetch<unknown>(`${V1}/appointments/me`))
+    .items;
+}
+
+/** Rótulos estáveis de status do agendamento (o código vem do servidor). */
+export const APPOINTMENT_STATUS_LABEL: Record<AppointmentView['status'], string> = {
+  SCHEDULED: 'Agendado',
+  AWAITING_RESCHEDULE: 'Aguardando remarcação',
+  COMPLETED: 'Realizado',
+  NO_SHOW: 'Falta',
+  CANCELLED: 'Cancelado',
+};
+
+/** 'sábado, 15/12/2026 às 09:00' (fuso de São Paulo — público do produto). */
+export function formatWhenLocal(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
 }

@@ -113,6 +113,44 @@ const TEMPLATES: Record<string, Template> = {
       'Se ainda tiver interesse, faça um novo pedido no aplicativo.\n' +
       'Este e-mail não contém nenhum dado clínico.',
   }),
+  // F3.4 — templates de agendamento (plano Fase 3 §1 F3.4; conteúdo neutro, sem dados clínicos).
+  // Horários chegam JÁ formatados no fuso da profissional (D-14) — o handler resolve.
+  'scheduling.appointment-confirmed': (p) => ({
+    subject: 'Serena — sessão confirmada',
+    text:
+      'Sua sessão está confirmada!\n\n' +
+      `Data e horário: ${String(p.startsAtLocal)}\n\n` +
+      'Se precisar remarcar ou cancelar, faça pelo aplicativo respeitando o prazo da política.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'scheduling.appointment-rescheduled': (p) => ({
+    subject: 'Serena — sessão remarcada',
+    text:
+      'Sua sessão foi remarcada.\n\n' +
+      `Horário anterior: ${String(p.previousStartsAtLocal)}\n` +
+      `Novo horário: ${String(p.startsAtLocal)}\n\n` +
+      'Se o novo horário não servir, remarque pelo aplicativo dentro do prazo permitido.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'scheduling.appointment-cancelled': (p) => ({
+    subject: 'Serena — sessão cancelada',
+    text:
+      `Sua sessão de ${String(p.startsAtLocal)} foi cancelada.\n\n` +
+      (p.creditOutcome === 'RETURN'
+        ? 'Seu crédito de sessão foi devolvido e já está disponível na sua conta.\n\n'
+        : p.creditOutcome === 'CONSUME'
+          ? 'Conforme a política de cancelamento do consultório, o crédito desta sessão foi utilizado.\n\n'
+          : '') +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
+  'scheduling.appointment-awaiting-reschedule': (p) => ({
+    subject: 'Serena — sessão aguardando remarcação',
+    text:
+      `Sua sessão de ${String(p.startsAtLocal)} precisa ser remarcada.\n\n` +
+      'Seu crédito desta sessão foi devolvido e já está disponível — ele será usado quando o novo horário for definido.\n\n' +
+      'Sua psicóloga entrará em contato para combinar o novo horário.\n' +
+      'Este e-mail não contém nenhum dado clínico.',
+  }),
 };
 
 export function renderTemplate(

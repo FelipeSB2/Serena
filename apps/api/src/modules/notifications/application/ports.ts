@@ -56,3 +56,11 @@ export interface RecipientDirectory {
 export interface PatientContactDirectory {
   getPatientContactEmail(patientId: string): Promise<string | null>;
 }
+
+/**
+ * F3.4: fuso IANA da profissional (D-14) para formatar horários de sessão nos
+ * e-mails. Implementação (professionals) injetada pelo composition root.
+ */
+export interface ProfessionalTimezoneDirectory {
+  getTimezone(professionalId: string): Promise<string | null>;
+}

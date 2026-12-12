@@ -26,6 +26,10 @@ import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
   NOTIFICATION_TOKENS,
+  OnAppointmentAwaitingReschedule,
+  OnAppointmentBooked,
+  OnAppointmentCancelled,
+  OnAppointmentRescheduled,
   OnEmailVerificationRequested,
   OnPasswordResetRequested,
   OnPurchaseActivated,
@@ -33,6 +37,10 @@ import {
   OnPurchasePendingExpiryWarning,
   OnPurchaseRequested,
   OnPatientRegistered,
+  APPOINTMENT_AWAITING_EVENT,
+  APPOINTMENT_BOOKED_EVENT,
+  APPOINTMENT_CANCELLED_EVENT,
+  APPOINTMENT_RESCHEDULED_EVENT,
   PASSWORD_RESET_REQUESTED_EVENT,
   PATIENT_REGISTERED_EVENT,
   PURCHASE_ACTIVATED_EVENT,
@@ -55,6 +63,8 @@ const EMAIL_VERIFICATION_HANDLER = Symbol('EmailVerificationHandlerRegistration'
 const PURCHASE_EMAIL_HANDLERS = Symbol('PurchaseEmailHandlersRegistration');
 /** Registro do consumidor de PatientRegistered.v1 (F1.5 resto D-F1.5-12 — convite). */
 const PATIENT_INVITE_HANDLER = Symbol('PatientInviteHandlerRegistration');
+/** Registros dos consumidores de eventos de agendamento (F3.4 — e-mails de sessão). */
+const APPOINTMENT_EMAIL_HANDLERS = Symbol('AppointmentEmailHandlersRegistration');
 
 /**
  * F1.4 (D-F1.4-5): adapters das portas estruturais identity ↔ professionals. Ambos são
@@ -120,12 +130,28 @@ function patientDirectoryProvider(): Provider {
   };
 }
 
+function professionalTimezoneProvider(): Provider {
+  // F3.4: fuso IANA da profissional (D-14) para os e-mails de agendamento.
+  return {
+    provide: NOTIFICATION_TOKENS.PROFESSIONAL_DIRECTORY,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database) => {
+      const repo = new PgProfessionalsRepository(db);
+      return {
+        getTimezone: async (professionalId: string) =>
+          (await repo.findById(professionalId))?.timezone ?? null,
+      };
+    },
+  };
+}
+
 /** Composition root: o único lugar que conhece todos os módulos e escolhe os adapters. */
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
     const providers: Provider[] = [
       patientDirectoryProvider(),
+      professionalTimezoneProvider(),
       {
         // Ponte estrutural identity → notifications (ADR-0005 §7): o diretório de
         // destinatários é o repositório do identity; notifications não importa identity.
@@ -244,6 +270,46 @@ export class AppModule {
           );
           registry.register(PATIENT_REGISTERED_EVENT, OnPatientRegistered.HANDLER_NAME, (e) =>
             handler.handle(e),
+          );
+          return true;
+        },
+      },
+      {
+        // F3.4: e-mails do fluxo de agendamento (confirmação, remarcação,
+        // cancelamento com desfecho do crédito, aguardando remarcação) — todos
+        // ao PACIENTE, horários no fuso da profissional (D-14), conteúdo neutro.
+        provide: APPOINTMENT_EMAIL_HANDLERS,
+        inject: [
+          TOKENS.EVENT_HANDLER_REGISTRY,
+          NOTIFICATION_TOKENS.ENQUEUE,
+          NOTIFICATION_TOKENS.PATIENT_DIRECTORY,
+          NOTIFICATION_TOKENS.PROFESSIONAL_DIRECTORY,
+        ],
+        useFactory: (
+          registry: EventHandlerRegistry,
+          enqueue: EnqueueNotification,
+          patients: { getPatientContactEmail(patientId: string): Promise<string | null> },
+          timezones: { getTimezone(professionalId: string): Promise<string | null> },
+        ) => {
+          const booked = new OnAppointmentBooked(enqueue, patients, timezones);
+          registry.register(APPOINTMENT_BOOKED_EVENT, OnAppointmentBooked.HANDLER_NAME, (e) =>
+            booked.handle(e),
+          );
+          const rescheduled = new OnAppointmentRescheduled(enqueue, patients, timezones);
+          registry.register(
+            APPOINTMENT_RESCHEDULED_EVENT,
+            OnAppointmentRescheduled.HANDLER_NAME,
+            (e) => rescheduled.handle(e),
+          );
+          const cancelled = new OnAppointmentCancelled(enqueue, patients, timezones);
+          registry.register(APPOINTMENT_CANCELLED_EVENT, OnAppointmentCancelled.HANDLER_NAME, (e) =>
+            cancelled.handle(e),
+          );
+          const awaiting = new OnAppointmentAwaitingReschedule(enqueue, patients, timezones);
+          registry.register(
+            APPOINTMENT_AWAITING_EVENT,
+            OnAppointmentAwaitingReschedule.HANDLER_NAME,
+            (e) => awaiting.handle(e),
           );
           return true;
         },

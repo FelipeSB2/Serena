@@ -73,20 +73,18 @@ test.describe('web-patient (/app)', () => {
     // Navegação pela bottom bar + telas da referência.
     await page.getByRole('link', { name: 'Agenda', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Escolha um dia' })).toBeVisible();
-    await expect(page.getByText('Horários disponíveis')).toBeHidden();
 
-    // Seleciona dia e horário (dados de demonstração sinalizados).
-    const proximoDia = page
-      .locator('table button[aria-label^="Dia "]')
-      .filter({ hasNotText: '' })
-      .last();
-    await proximoDia.click();
-    await expect(page.getByText('Horários disponíveis')).toBeVisible();
-    await page.getByRole('button', { name: '14:00' }).click();
-    await page.getByRole('button', { name: 'Confirmar agendamento' }).click();
-    await expect(page.getByRole('heading', { name: 'Agendamento realizado!' })).toBeVisible();
-    await page.getByRole('button', { name: 'Ver meus atendimentos' }).click();
+    // F3.4: agendamento REAL — sem créditos a grade não abre; estado vazio
+    // honesto com atalho para os pacotes (o fluxo completo de agendamento com
+    // créditos vive em booking-flow.spec.ts).
+    await expect(page.getByText('Sem créditos para agendar')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Ver pacotes' }).click();
+    await expect(page.getByRole('heading', { name: 'Meus pacotes' })).toBeVisible();
+
+    // Histórico REAL: nenhum atendimento ainda (sem fixtures).
+    await page.getByRole('link', { name: 'Histórico', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Meu histórico' })).toBeVisible();
+    await expect(page.getByText('Nenhum atendimento ainda')).toBeVisible();
 
     await page.getByRole('link', { name: 'Início' }).click();
     await expect(page.getByRole('heading', { name: /^Olá, Maria!/ })).toBeVisible();

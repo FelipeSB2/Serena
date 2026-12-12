@@ -1,6 +1,8 @@
 /** Endpoints usados pelo painel da psicóloga (tipados por @serena/contracts). */
 import {
   apiFetch,
+  appointmentListResponseSchema,
+  cancellationPreviewResponseSchema,
   loginResponseSchema,
   meResponseSchema,
   packageListResponseSchema,
@@ -10,6 +12,8 @@ import {
   paymentListResponseSchema,
   professionalResponseSchema,
   sessionGrantedSchema,
+  type AppointmentView,
+  type CancellationPreviewResponse,
   type LoginResponse,
   type MeResponse,
   type PackageTemplate,
@@ -169,4 +173,64 @@ export async function rejectPayment(id: string, reason: string): Promise<void> {
 
 export async function refundPayment(id: string): Promise<void> {
   await apiFetch(`${V1}/payments/${id}/refund`, { method: 'POST' });
+}
+
+// --- agenda e desfechos (F3.3/F3.4) ---
+
+export async function fetchAgenda(from: Date, to: Date): Promise<AppointmentView[]> {
+  const qs = `?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+  return appointmentListResponseSchema.parse(await apiFetch<unknown>(`${V1}/agenda${qs}`)).items;
+}
+
+export async function fetchCancellationPreview(
+  appointmentId: string,
+): Promise<CancellationPreviewResponse> {
+  return cancellationPreviewResponseSchema.parse(
+    await apiFetch<unknown>(`${V1}/appointments/${appointmentId}/cancellation-preview`),
+  );
+}
+
+export async function completeAppointment(appointmentId: string): Promise<void> {
+  await apiFetch(`${V1}/appointments/${appointmentId}/complete`, { method: 'POST' });
+}
+
+export async function markNoShow(appointmentId: string): Promise<void> {
+  await apiFetch(`${V1}/appointments/${appointmentId}/no-show`, { method: 'POST' });
+}
+
+export async function cancelAppointment(appointmentId: string, reason?: string): Promise<void> {
+  await apiFetch(`${V1}/appointments/${appointmentId}/cancel`, {
+    method: 'POST',
+    body: reason ? { reason } : {},
+  });
+}
+
+export async function awaitReschedule(appointmentId: string, reason: string): Promise<void> {
+  await apiFetch(`${V1}/appointments/${appointmentId}/awaiting-reschedule`, {
+    method: 'POST',
+    body: { reason },
+  });
+}
+
+export const APPOINTMENT_STATUS_LABEL: Record<AppointmentView['status'], string> = {
+  SCHEDULED: 'Agendado',
+  AWAITING_RESCHEDULE: 'Aguardando remarcação',
+  COMPLETED: 'Realizado',
+  NO_SHOW: 'Falta',
+  CANCELLED: 'Cancelado',
+};
+
+/** 'sábado, 15/12/2026 às 09:00' — fuso de São Paulo (público do produto). */
+export function formatWhenLocal(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
 }

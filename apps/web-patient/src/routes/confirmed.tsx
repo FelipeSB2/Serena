@@ -1,12 +1,11 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Check, CalendarDays } from 'lucide-react';
-import { Avatar, Button, Card, DemoBadge } from '@serena/ui';
-import { fixtureUpcoming } from '@serena/contracts';
+import { Button, Card } from '@serena/ui';
 
-/** Referência "Agendamento realizado!" — confirmação pós-agendamento (demo, Fase 3). */
+/** F3.4 — confirmação pós-agendamento REAL (horário vem do agendamento criado). */
 export function ConfirmedScreen() {
   const navigate = useNavigate();
-  const appt = fixtureUpcoming[0]!;
+  const { when } = useSearch({ from: '/agendamento-confirmado' });
 
   return (
     <div className="relative mx-auto flex min-h-[70vh] w-full max-w-lg flex-col items-center justify-center gap-6 overflow-hidden rounded-card bg-gradient-to-b from-block-green/50 via-surface to-surface p-8 text-center">
@@ -26,20 +25,12 @@ export function ConfirmedScreen() {
       <div>
         <h1 className="font-brand text-2xl font-semibold text-ink">Agendamento realizado!</h1>
         <p className="mt-1 text-sm text-ink-muted">Seu atendimento foi agendado com sucesso.</p>
-        <DemoBadge className="mt-3" />
       </div>
 
-      <Card className="flex w-full items-center justify-between bg-cream">
+      <Card className="flex w-full items-center justify-center bg-cream">
         <div className="flex items-center gap-3">
           <CalendarDays className="size-6 text-primary" aria-hidden="true" />
-          <p className="text-sm font-bold text-ink">{appt.when}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Avatar name={appt.professionalName} size="sm" />
-          <div className="text-left">
-            <p className="text-xs font-bold text-ink">Com {appt.professionalName}</p>
-            <p className="text-[11px] text-ink-muted">Psicóloga</p>
-          </div>
+          <p className="text-sm font-bold text-ink">{when ?? 'Sessão confirmada'}</p>
         </div>
       </Card>
 

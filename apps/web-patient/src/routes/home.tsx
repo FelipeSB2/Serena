@@ -1,11 +1,17 @@
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck2, CalendarDays, ChevronRight, Clock3, Briefcase } from 'lucide-react';
 import { formatBRL, formatDateBR, firstName } from '@serena/contracts';
-import { fixtureUpcoming } from '@serena/contracts';
 import { Badge, Button, Card } from '@serena/ui';
 import { useAuth } from '../auth';
-import { fetchActivePackages, fetchMyCredits } from '../api';
+import {
+  APPOINTMENT_STATUS_LABEL,
+  fetchActivePackages,
+  fetchMyAppointments,
+  fetchMyCredits,
+  formatWhenLocal,
+} from '../api';
 
 /** Home do paciente — referência "Olá, Maria!" (saldo + agendar + próximos + atalhos). */
 export function HomeScreen() {
@@ -18,6 +24,16 @@ export function HomeScreen() {
   const credits = useQuery({ queryKey: ['my-credits'], queryFn: fetchMyCredits });
   const sessionsLeft = credits.data?.balance.available ?? 0;
   const nextExpiry = credits.data?.lots.find((l) => l.expiresAt)?.expiresAt ?? null;
+
+  // Próximos atendimentos REAIS (F3.4): SCHEDULED/AWAITING a partir de agora
+  // (instante capturado uma vez por montagem — render puro).
+  const [loadedAtMs] = useState(() => Date.now());
+  const appointments = useQuery({ queryKey: ['my-appointments'], queryFn: fetchMyAppointments });
+  const upcoming = (appointments.data ?? [])
+    .filter((a) => ['SCHEDULED', 'AWAITING_RESCHEDULE'].includes(a.status))
+    .filter((a) => new Date(a.startsAt).getTime() >= loadedAtMs - 3_600_000)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    .slice(0, 3);
 
   const name = user ? firstName(user.name) : '';
 
@@ -60,20 +76,35 @@ export function HomeScreen() {
             Ver todos &gt;
           </Link>
         </div>
-        {fixtureUpcoming.map((appt) => (
-          <Card key={appt.id} className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-full bg-block-green text-primary">
-                <CalendarCheck2 className="size-5" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-ink">{appt.when}</p>
-                <p className="text-xs text-ink-muted">Com {appt.professionalName}</p>
-              </div>
-            </div>
-            <ChevronRight className="size-5 text-ink-muted" aria-hidden="true" />
+        {appointments.isLoading ? (
+          <Card>
+            <p className="text-sm text-ink-muted">Carregando…</p>
           </Card>
-        ))}
+        ) : upcoming.length === 0 ? (
+          <Card>
+            <p className="text-sm text-ink-muted">
+              Nenhum atendimento agendado — escolha um dia para a sua próxima sessão.
+            </p>
+          </Card>
+        ) : (
+          upcoming.map((appt) => (
+            <Card key={appt.appointmentId} className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-full bg-block-green text-primary">
+                  <CalendarCheck2 className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-ink">{formatWhenLocal(appt.startsAt)}</p>
+                  <p className="text-xs text-ink-muted">
+                    {appt.sessionDurationMin} min ·{' '}
+                    {APPOINTMENT_STATUS_LABEL[appt.status] ?? appt.status}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="size-5 text-ink-muted" aria-hidden="true" />
+            </Card>
+          ))
+        )}
       </section>
 
       <section aria-label="Atalhos" className="grid grid-cols-3 gap-3">

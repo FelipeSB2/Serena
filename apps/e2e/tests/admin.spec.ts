@@ -40,7 +40,9 @@ test.describe('web-admin (/admin)', () => {
     await expect(page).toHaveURL(/\/admin\/agenda$/);
     await expect(page.getByRole('heading', { name: 'Minha Agenda' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Semana' })).toBeVisible();
-    await expect(page.getByText('Maria Oliveira').first()).toBeVisible();
+    // F3.4: agenda REAL — sem fixtures, o dia começa vazio (o fluxo com
+    // atendimento real vive em booking-flow.spec.ts).
+    await expect(page.getByText('Nenhum atendimento neste dia.')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText('Dra. E2E', { exact: false }).first()).toBeVisible();
 
     // Pacientes: lista vazia honesta → cadastro real (POST /v1/patients).
