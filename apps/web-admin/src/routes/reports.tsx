@@ -164,7 +164,7 @@ export function ReportsScreen() {
           <Card key={label} className="flex items-center gap-4">
             <span
               className={`grid size-12 shrink-0 place-items-center rounded-full ${
-                alert ? 'bg-block-orange text-amber-700' : 'bg-block-green text-primary'
+                alert ? 'bg-block-peach text-[#9a4d1f]' : 'bg-block-green text-primary'
               }`}
             >
               <Icon className="size-6" aria-hidden="true" />
@@ -190,8 +190,8 @@ export function ReportsScreen() {
           >
             <defs>
               <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2e9e6b" stopOpacity="0.35" />
-                <stop offset="100%" stopColor="#2e9e6b" stopOpacity="0.02" />
+                <stop offset="0%" stopColor="#1f7a50" stopOpacity="0.35" />
+                <stop offset="100%" stopColor="#1f7a50" stopOpacity="0.02" />
               </linearGradient>
             </defs>
             {[0, 0.5, 1].map((t) => (
@@ -201,7 +201,7 @@ export function ReportsScreen() {
                 x2={width - pad}
                 y1={height - pad - t * (height - pad * 2)}
                 y2={height - pad - t * (height - pad * 2)}
-                stroke="#1c2b2412"
+                stroke="#1e2a3d12"
                 strokeDasharray="4 6"
               />
             ))}
@@ -211,7 +211,7 @@ export function ReportsScreen() {
                 <path
                   d={linePath}
                   fill="none"
-                  stroke="#2e9e6b"
+                  stroke="#1f7a50"
                   strokeWidth="3"
                   strokeLinecap="round"
                 />
@@ -221,7 +221,7 @@ export function ReportsScreen() {
                       cx={p.x}
                       cy={p.y}
                       r="6"
-                      fill="#1e5c45"
+                      fill="#1e3a5f"
                       stroke="#fff"
                       strokeWidth="2.5"
                     />
@@ -229,7 +229,7 @@ export function ReportsScreen() {
                       x={p.x}
                       y={height - 10}
                       textAnchor="middle"
-                      className="fill-[#6b7a72]"
+                      className="fill-[#5c6b82]"
                       fontSize="13"
                       fontWeight="700"
                     >
@@ -240,7 +240,7 @@ export function ReportsScreen() {
                         x={p.x}
                         y={p.y - 14}
                         textAnchor="middle"
-                        className="fill-[#1c2b24]"
+                        className="fill-[#1e2a3d]"
                         fontSize="13"
                         fontWeight="700"
                       >
