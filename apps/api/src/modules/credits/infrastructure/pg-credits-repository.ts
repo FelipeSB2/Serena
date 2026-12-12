@@ -257,4 +257,98 @@ export class PgCreditsRepository implements CreditsRepository {
       quantity: r.move_qty,
     }));
   }
+
+  async reserveFromAvailable(input: {
+    professionalId: string;
+    patientId: string;
+    now: Date;
+  }): Promise<string | null> {
+    // FIFO por validade: o lote que vence primeiro é usado primeiro. Cada
+    // UPDATE é condicional (available > 0) — sob carga, quem chega atrasado
+    // pega 0 linhas e tenta o próximo; a guarda de conservação (0013) é
+    // atômica com a escrita.
+    const candidates = await this.db.query<{ id: string }>(
+      `SELECT id FROM credits.credit_lots
+        WHERE professional_id = $1 AND patient_id = $2 AND available > 0
+          AND (expires_at IS NULL OR expires_at > $3)
+        ORDER BY expires_at ASC NULLS LAST, created_at ASC`,
+      [input.professionalId, input.patientId, input.now],
+    );
+    for (const c of candidates.rows) {
+      const res = await this.db.query(
+        `UPDATE credits.credit_lots
+            SET available = available - 1, reserved = reserved + 1, updated_at = $2
+          WHERE id = $1 AND available > 0`,
+        [c.id, input.now],
+      );
+      if (res.rowCount === 1) return c.id;
+    }
+    return null;
+  }
+
+  async returnReservedToAvailable(lotId: string): Promise<boolean> {
+    const res = await this.db.query(
+      `UPDATE credits.credit_lots
+          SET available = available + 1, reserved = reserved - 1, updated_at = now()
+        WHERE id = $1 AND reserved > 0`,
+      [lotId],
+    );
+    return res.rowCount === 1;
+  }
+
+  async consumeReserved(lotId: string): Promise<boolean> {
+    const res = await this.db.query(
+      `UPDATE credits.credit_lots
+          SET consumed = consumed + 1, reserved = reserved - 1, updated_at = now()
+        WHERE id = $1 AND reserved > 0`,
+      [lotId],
+    );
+    return res.rowCount === 1;
+  }
+
+  async reduceReservedRetiringTotal(lotId: string): Promise<boolean> {
+    // Carência §9.4.3: o crédito sai do lote vencido — reserved e total caem
+    // JUNTOS (conservação preservada em ambos os lados da igualdade).
+    const res = await this.db.query(
+      `UPDATE credits.credit_lots
+          SET reserved = reserved - 1, total = total - 1, updated_at = now()
+        WHERE id = $1 AND reserved > 0`,
+      [lotId],
+    );
+    return res.rowCount === 1;
+  }
+
+  async returnConsumedToAvailable(lotId: string, now: Date): Promise<boolean> {
+    // D-08 (compensação): desfaz consumo indevido em lote ainda válido.
+    const res = await this.db.query(
+      `UPDATE credits.credit_lots
+          SET available = available + 1, consumed = consumed - 1, updated_at = $2
+        WHERE id = $1 AND consumed > 0 AND (expires_at IS NULL OR expires_at > $2)`,
+      [lotId, now],
+    );
+    return res.rowCount === 1;
+  }
+
+  async retireConsumedTotal(lotId: string): Promise<boolean> {
+    // D-08: o crédito consumido sai do lote VENCIDO (a devolução vira carência).
+    const res = await this.db.query(
+      `UPDATE credits.credit_lots
+          SET consumed = consumed - 1, total = total - 1, updated_at = now()
+        WHERE id = $1 AND consumed > 0`,
+      [lotId],
+    );
+    return res.rowCount === 1;
+  }
+
+  async consumeFromAvailable(lotId: string): Promise<boolean> {
+    // D-08 (compensação): transforma devolução em consumo — sem saldo, a
+    // correção é recusada (CREDIT_ALREADY_SPENT), nunca saldo negativo.
+    const res = await this.db.query(
+      `UPDATE credits.credit_lots
+          SET consumed = consumed + 1, available = available - 1, updated_at = now()
+        WHERE id = $1 AND available > 0`,
+      [lotId],
+    );
+    return res.rowCount === 1;
+  }
 }

@@ -362,6 +362,112 @@ export const cancellationPolicyResponseSchema = z.object({
 export type CancellationPolicyResponse = z.infer<typeof cancellationPolicyResponseSchema>;
 
 // ---------------------------------------------------------------------------
+// scheduling (F3.3) — M09 agendamentos
+// ---------------------------------------------------------------------------
+
+export const appointmentStatusSchema = z.enum([
+  'SCHEDULED',
+  'AWAITING_RESCHEDULE',
+  'COMPLETED',
+  'NO_SHOW',
+  'CANCELLED',
+]);
+export type AppointmentStatusView = z.infer<typeof appointmentStatusSchema>;
+
+export const appointmentViewSchema = z.object({
+  appointmentId: z.string(),
+  status: appointmentStatusSchema,
+  professionalId: z.string(),
+  patientId: z.string(),
+  creditLotId: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  sessionDurationMin: z.number().int(),
+  origin: z.enum(['PATIENT', 'ADMIN']),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type AppointmentView = z.infer<typeof appointmentViewSchema>;
+
+export const appointmentCreatedSchema = z.object({
+  appointment: appointmentViewSchema,
+  replayed: z.boolean(),
+});
+export type AppointmentCreated = z.infer<typeof appointmentCreatedSchema>;
+
+export const appointmentListResponseSchema = z.object({
+  items: z.array(appointmentViewSchema),
+});
+export type AppointmentListResponse = z.infer<typeof appointmentListResponseSchema>;
+
+export const appointmentHistoryEntrySchema = z.object({
+  transition: z.enum([
+    'BOOKED',
+    'RESCHEDULED',
+    'CANCELLED',
+    'COMPLETED',
+    'NO_SHOW',
+    'AWAITING_RESCHEDULE',
+    'CORRECTED',
+  ]),
+  fromStatus: appointmentStatusSchema.nullable(),
+  toStatus: appointmentStatusSchema,
+  actor: z.string(),
+  reason: z.string().nullable(),
+  policyVersion: z.number().int().nullable(),
+  creditOutcome: z.enum(['RETURN', 'CONSUME']).nullable(),
+  startsAt: z.string(),
+  occurredAt: z.string(),
+});
+export type AppointmentHistoryEntryView = z.infer<typeof appointmentHistoryEntrySchema>;
+
+export const appointmentDetailResponseSchema = z.object({
+  appointment: appointmentViewSchema,
+  history: z.array(appointmentHistoryEntrySchema),
+});
+export type AppointmentDetailResponse = z.infer<typeof appointmentDetailResponseSchema>;
+
+export const bookAppointmentBodySchema = z.object({
+  startsAt: z.string(),
+  durationMin: z.number().int().min(15).max(480),
+  patientId: z.string().uuid().optional(),
+  overrideReason: z.string().min(3).max(200).optional(),
+});
+export type BookAppointmentBody = z.infer<typeof bookAppointmentBodySchema>;
+
+export const rescheduleAppointmentBodySchema = z.object({
+  startsAt: z.string(),
+});
+export type RescheduleAppointmentBody = z.infer<typeof rescheduleAppointmentBodySchema>;
+
+export const cancelAppointmentBodySchema = z.object({
+  reason: z.string().min(3).max(200).optional(),
+});
+export type CancelAppointmentBody = z.infer<typeof cancelAppointmentBodySchema>;
+
+export const awaitingRescheduleBodySchema = z.object({
+  reason: z.string().min(3).max(200),
+});
+export type AwaitingRescheduleBody = z.infer<typeof awaitingRescheduleBodySchema>;
+
+export const correctStatusBodySchema = z.object({
+  toStatus: z.enum(['COMPLETED', 'NO_SHOW', 'CANCELLED']),
+  reason: z.string().min(3).max(200),
+});
+export type CorrectStatusBody = z.infer<typeof correctStatusBodySchema>;
+
+export const cancellationPreviewResponseSchema = z.object({
+  permitted: z.boolean(),
+  creditOutcome: z.enum(['RETURN', 'CONSUME']).nullable(),
+  reasonCode: z.string(),
+  policyVersion: z.number().int(),
+  leadMs: z.number(),
+  startsAt: z.string(),
+  status: z.string(),
+});
+export type CancellationPreviewResponse = z.infer<typeof cancellationPreviewResponseSchema>;
+
+// ---------------------------------------------------------------------------
 // Fixtures — módulos das Fases 2–6 (dados de demonstração, SEMPRE sinalizados)
 // ---------------------------------------------------------------------------
 

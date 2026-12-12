@@ -15,7 +15,10 @@ import { PATIENTS_TOKENS } from './modules/patients/public-api';
 import { PgPatientsRepository } from './modules/patients/public-api';
 import { CatalogModule } from './modules/catalog/public-api';
 import { AvailabilityModule } from './modules/availability/public-api';
+import { AVAILABILITY_TOKENS } from './modules/availability/public-api';
 import { CancellationPolicyModule } from './modules/cancellation-policy/public-api';
+import { SchedulingModule } from './modules/scheduling/public-api';
+import { PgSchedulingRepository } from './modules/scheduling/public-api';
 import { PaymentsModule } from './modules/payments/public-api';
 import { CreditsModule } from './modules/credits/public-api';
 import { PurchasesModule } from './modules/purchases/public-api';
@@ -283,8 +286,33 @@ export class AppModule {
           accountDirectoryProvider: accountDirectoryProvider(),
         }),
         CatalogModule.register(),
-        AvailabilityModule.register(),
+        AvailabilityModule.register({
+          // F3.3: a grade agora enxerga agendamentos REAIS (porta estrutural
+          // ScheduledIntervals — availability continua sem conhecer scheduling).
+          scheduledIntervalsProvider: {
+            provide: AVAILABILITY_TOKENS.SCHEDULED_INTERVALS,
+            inject: [TOKENS.DATABASE],
+            useFactory: (db: Database) => {
+              const repo = new PgSchedulingRepository(db);
+              return {
+                listScheduled: async (professionalId: string, from: Date, to: Date) => {
+                  const all = await repo.listInRange(professionalId, from, to);
+                  // Só SCHEDULED bloqueia a grade (§8.2 — EXCLUDE parcial).
+                  return all
+                    .filter((a) => a.status === 'SCHEDULED')
+                    .map((a) => ({
+                      appointmentId: a.id,
+                      patientId: a.patientId,
+                      start: a.startsAt,
+                      end: a.blockedEnd,
+                    }));
+                },
+              };
+            },
+          },
+        }),
         CancellationPolicyModule.register(),
+        SchedulingModule.register(),
         PaymentsModule.register(),
         CreditsModule.register(),
         PurchasesModule.register({

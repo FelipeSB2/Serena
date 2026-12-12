@@ -15,6 +15,10 @@ import type { PatientRepository } from '../patients/public-api';
 import { PgPatientsRepository } from '../patients/public-api';
 import { GrantCredits } from './application/grant-credits';
 import { RevokeCredits } from './application/revoke-credits';
+import { ReserveCredits } from './application/reserve-credits';
+import { ReleaseCredits } from './application/release-credits';
+import { ConsumeCredits } from './application/consume-credits';
+import { CompensateCredits } from './application/compensate-credits';
 import { GetBalance, GetHistory } from './application/get-balance';
 import { ManualAdjust } from './application/manual-adjust';
 import { ExpireDueLots } from './application/expire-due-lots';
@@ -121,6 +125,68 @@ export class CreditsModule {
         ) => new ExpireDueLots(repo, ids, txm, clock, publisher, events, logger),
       },
       {
+        // F3.3 — §9.2 passo 2: reserva na MESMA transação do INSERT do agendamento
+        // (chamadas aninhadas do txm entram na transação corrente).
+        provide: CREDITS_TOKENS.RESERVE,
+        inject: [
+          CREDITS_TOKENS.REPOSITORY,
+          TOKENS.ID_GENERATOR,
+          TOKENS.CLOCK,
+          TOKENS.TRANSACTION_MANAGER,
+        ],
+        useFactory: (
+          repo: CreditsRepository,
+          ids: IdGenerator,
+          clock: Clock,
+          txm: TransactionManager,
+        ) => new ReserveCredits(repo, ids, clock, txm),
+      },
+      {
+        provide: CREDITS_TOKENS.RELEASE,
+        inject: [
+          CREDITS_TOKENS.REPOSITORY,
+          TOKENS.ID_GENERATOR,
+          TOKENS.CLOCK,
+          TOKENS.TRANSACTION_MANAGER,
+        ],
+        useFactory: (
+          repo: CreditsRepository,
+          ids: IdGenerator,
+          clock: Clock,
+          txm: TransactionManager,
+        ) => new ReleaseCredits(repo, ids, clock, txm),
+      },
+      {
+        provide: CREDITS_TOKENS.CONSUME,
+        inject: [
+          CREDITS_TOKENS.REPOSITORY,
+          TOKENS.ID_GENERATOR,
+          TOKENS.CLOCK,
+          TOKENS.TRANSACTION_MANAGER,
+        ],
+        useFactory: (
+          repo: CreditsRepository,
+          ids: IdGenerator,
+          clock: Clock,
+          txm: TransactionManager,
+        ) => new ConsumeCredits(repo, ids, clock, txm),
+      },
+      {
+        provide: CREDITS_TOKENS.COMPENSATE,
+        inject: [
+          CREDITS_TOKENS.REPOSITORY,
+          TOKENS.ID_GENERATOR,
+          TOKENS.CLOCK,
+          TOKENS.TRANSACTION_MANAGER,
+        ],
+        useFactory: (
+          repo: CreditsRepository,
+          ids: IdGenerator,
+          clock: Clock,
+          txm: TransactionManager,
+        ) => new CompensateCredits(repo, ids, clock, txm),
+      },
+      {
         // Registro do job de expiração (efeito colateral na criação do provider).
         provide: JOB_REGISTRATION,
         inject: [TOKENS.JOB_REGISTRY, CREDITS_TOKENS.EXPIRE_DUE],
@@ -145,6 +211,10 @@ export class CreditsModule {
         CREDITS_TOKENS.REVOKE,
         CREDITS_TOKENS.BALANCE,
         CREDITS_TOKENS.HISTORY,
+        CREDITS_TOKENS.RESERVE,
+        CREDITS_TOKENS.RELEASE,
+        CREDITS_TOKENS.CONSUME,
+        CREDITS_TOKENS.COMPENSATE,
         JOB_REGISTRATION,
       ],
     };

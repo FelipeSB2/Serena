@@ -7,4 +7,9 @@ export const CREDITS_TOKENS = {
   HISTORY: Symbol('GetHistory'),
   ADJUST: Symbol('ManualAdjust'),
   EXPIRE_DUE: Symbol('ExpireDueLots'),
+  // F3.3 — movimentos ligados a agendamento (§9.2/§9.4), usados pelo scheduling.
+  RESERVE: Symbol('ReserveCredits'),
+  RELEASE: Symbol('ReleaseCredits'),
+  CONSUME: Symbol('ConsumeCredits'),
+  COMPENSATE: Symbol('CompensateCredits'),
 } as const;

@@ -64,4 +64,51 @@ export interface CreditsRepository {
    * Retorna os lotes efetivamente revogados NESTA execução (idempotente).
    */
   reverseAvailableOfPurchase(purchaseId: string, now: Date): Promise<ExpiredLotMove[]>;
+
+  // --- Fase 3 (agendamento §9.2/§9.4) — mutações por UPDATE condicional ---
+
+  /**
+   * Reserva 1 crédito: escolhe o lote com vencimento mais próximo (FIFO por
+   * validade) com `available > 0` e faz `available → reserved` num UPDATE
+   * condicional. Perdedores de corrida (0 linhas) seguem para o próximo lote;
+   * null = nenhum saldo (NO_CREDITS). Considera apenas lotes ainda válidos.
+   */
+  reserveFromAvailable(input: {
+    professionalId: string;
+    patientId: string;
+    now: Date;
+  }): Promise<string | null>;
+
+  /** `available + 1, reserved - 1` (UPDATE condicional). false = sem reserva. */
+  returnReservedToAvailable(lotId: string): Promise<boolean>;
+
+  /** `consumed + 1, reserved - 1` (UPDATE condicional). false = sem reserva. */
+  consumeReserved(lotId: string): Promise<boolean>;
+
+  /**
+   * Carência (§9.4.3): `reserved - 1` E `total - 1` juntos (o crédito sai do
+   * lote vencido — conservação preservada). false = sem reserva.
+   */
+  reduceReservedRetiringTotal(lotId: string): Promise<boolean>;
+
+  // --- D-08 (correção administrativa de estado) — lançamentos compensatórios ---
+
+  /**
+   * `available + 1, consumed - 1` (UPDATE condicional; lote ainda válido).
+   * Correção que desfaz consumo indevido. false = sem consumo no lote.
+   */
+  returnConsumedToAvailable(lotId: string, now: Date): Promise<boolean>;
+
+  /**
+   * `consumed - 1` E `total - 1` juntos — o crédito consumido sai do lote
+   * VENCIDO (conservação preservada; a devolução vira lote de carência).
+   * false = sem consumo no lote.
+   */
+  retireConsumedTotal(lotId: string): Promise<boolean>;
+
+  /**
+   * `consumed + 1, available - 1` (UPDATE condicional). Correção que transforma
+   * devolução em consumo. false = sem saldo disponível (CREDIT_ALREADY_SPENT).
+   */
+  consumeFromAvailable(lotId: string): Promise<boolean>;
 }

@@ -38,6 +38,11 @@ import {
   availabilitySlotsResponseSchema,
   cancellationPolicyResponseSchema,
   timeOffResponseSchema,
+  appointmentCreatedSchema,
+  appointmentListResponseSchema,
+  appointmentDetailResponseSchema,
+  appointmentViewSchema,
+  cancellationPreviewResponseSchema,
   registerBodySchema,
   sessionGrantedSchema,
   twoFaActivateResponseSchema,
@@ -118,6 +123,32 @@ const schemas: Record<string, Schema> = {
   AvailabilitySlotsResponse: json(availabilitySlotsResponseSchema),
   TimeOffResponse: json(timeOffResponseSchema),
   CancellationPolicyResponse: json(cancellationPolicyResponseSchema),
+  AppointmentCreated: json(appointmentCreatedSchema),
+  AppointmentView: json(appointmentViewSchema),
+  AppointmentListResponse: json(appointmentListResponseSchema),
+  AppointmentDetailResponse: json(appointmentDetailResponseSchema),
+  CancellationPreviewResponse: json(cancellationPreviewResponseSchema),
+
+  // --- scheduling (corpo da API) ---
+  BookAppointmentBody: obj(
+    {
+      startsAt: { type: 'string', format: 'date-time' },
+      durationMin: { type: 'integer', minimum: 15, maximum: 480 },
+      patientId: UUID,
+      overrideReason: { type: 'string', minLength: 3, maxLength: 200 },
+    },
+    ['startsAt', 'durationMin'],
+  ),
+  RescheduleBody: obj({ startsAt: { type: 'string', format: 'date-time' } }, ['startsAt']),
+  CancelBody: obj({ reason: { type: 'string', minLength: 3, maxLength: 200 } }, []),
+  AwaitingBody: obj({ reason: { type: 'string', minLength: 3, maxLength: 200 } }, ['reason']),
+  CorrectBody: obj(
+    {
+      toStatus: ENUM('COMPLETED', 'NO_SHOW', 'CANCELLED'),
+      reason: { type: 'string', minLength: 3, maxLength: 200 },
+    },
+    ['toStatus', 'reason'],
+  ),
 
   // --- cancellation-policy (corpo da API) ---
   PolicyUpdateBody: obj(
@@ -1091,12 +1122,184 @@ const paths: Record<string, Record<string, unknown>> = {
       },
     }),
   },
+
+  '/v1/appointments': {
+    post: op({
+      tag: 'scheduling',
+      summary:
+        'Agendamento atômico (§9.2): reserva crédito + INSERT com EXCLUDE na mesma transação.',
+      role: 'paciente (próprio) ou profissional (em nome, com override D-05)',
+      sec: true,
+      body: 'BookAppointmentBody',
+      status: 201,
+      res: 'AppointmentCreated',
+      extra: {
+        409: {
+          description:
+            'Horário ocupado (SLOT_TAKEN) ou Idempotency-Key reusada com corpo diferente.',
+        },
+        422: {
+          description:
+            'Sem créditos (NO_CREDITS), fora da grade (OUTSIDE_AVAILABILITY), passado (SLOT_IN_PAST), antecedência (OUTSIDE_LEAD_WINDOW/BEYOND_MAX_LEAD).',
+        },
+      },
+    }),
+  },
+  '/v1/appointments/me': {
+    get: op({
+      tag: 'scheduling',
+      summary: 'Agendamentos do paciente autenticado.',
+      role: 'paciente',
+      sec: true,
+      res: 'AppointmentListResponse',
+    }),
+  },
+  '/v1/appointments/{id}': {
+    get: op({
+      tag: 'scheduling',
+      summary: 'Detalhe com histórico completo (dono ou profissional do tenant).',
+      sec: true,
+      res: 'AppointmentDetailResponse',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+      extra: { 404: { description: 'Agendamento não encontrado (não vaza existência).' } },
+    }),
+  },
+  '/v1/appointments/{id}/cancellation-preview': {
+    get: op({
+      tag: 'scheduling',
+      summary:
+        'previewOutcome (§8): a MESMA decisão do servidor (evaluate puro do cancellation-policy).',
+      sec: true,
+      res: 'CancellationPreviewResponse',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+      extra: { 404: { description: 'Agendamento não encontrado ou não pré-visível.' } },
+    }),
+  },
+  '/v1/appointments/{id}/reschedule': {
+    post: op({
+      tag: 'scheduling',
+      summary:
+        'Remarcação atômica (§9.3): crédito intocado; rebook do AWAITING_RESCHEDULE reserva de novo.',
+      sec: true,
+      body: 'RescheduleBody',
+      res: 'AppointmentView',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+      extra: {
+        409: {
+          description: 'Novo horário ocupado (SLOT_TAKEN — original intacto) ou estado mudou.',
+        },
+        422: { description: 'Janela do paciente estourada (RESCHEDULE_TOO_LATE) ou passado.' },
+      },
+    }),
+  },
+  '/v1/appointments/{id}/cancel': {
+    post: op({
+      tag: 'scheduling',
+      summary: 'Cancelamento por política (§9.4): RETURN/CONSUME decidido pelo servidor.',
+      sec: true,
+      body: 'CancelBody',
+      res: 'AppointmentView',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+      extra: { 409: { description: 'Estado mudou (APPOINTMENT_STATE_CHANGED).' } },
+    }),
+  },
+  '/v1/appointments/{id}/complete': {
+    post: op({
+      tag: 'scheduling',
+      summary: 'Sessão realizada (§9.5) — consome o crédito reservado.',
+      role: 'profissional',
+      sec: true,
+      res: 'AppointmentView',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+    }),
+  },
+  '/v1/appointments/{id}/no-show': {
+    post: op({
+      tag: 'scheduling',
+      summary: 'Falta registrada (§9.5) — desfecho vem da política (noShowOutcome).',
+      role: 'profissional',
+      sec: true,
+      res: 'AppointmentView',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+    }),
+  },
+  '/v1/appointments/{id}/awaiting-reschedule': {
+    post: op({
+      tag: 'scheduling',
+      summary:
+        'Profissional cancela e exige novo horário (D-07): crédito devolvido, status AWAITING_RESCHEDULE.',
+      role: 'profissional',
+      sec: true,
+      body: 'AwaitingBody',
+      res: 'AppointmentView',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+    }),
+  },
+  '/v1/appointments/{id}/correct': {
+    post: op({
+      tag: 'scheduling',
+      summary:
+        'Correção administrativa (D-08): motivo obrigatório + lançamentos compensatórios no ledger.',
+      role: 'profissional',
+      sec: true,
+      body: 'CorrectBody',
+      res: 'AppointmentView',
+      params: [
+        { name: 'id', in: 'path', required: true, schema: UUID, description: 'ID do agendamento.' },
+      ],
+      extra: {
+        422: {
+          description:
+            'Sem mudança real (NO_OP_CORRECTION) ou crédito devolvido já gasto (CREDIT_ALREADY_SPENT).',
+        },
+      },
+    }),
+  },
+  '/v1/agenda': {
+    get: op({
+      tag: 'scheduling',
+      summary: 'Agenda da profissional no intervalo [from, to).',
+      role: 'profissional',
+      sec: true,
+      res: 'AppointmentListResponse',
+      params: [
+        {
+          name: 'from',
+          in: 'query',
+          required: true,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Início do intervalo (ISO).',
+        },
+        {
+          name: 'to',
+          in: 'query',
+          required: true,
+          schema: { type: 'string', format: 'date-time' },
+          description: 'Fim do intervalo (ISO, exclusivo).',
+        },
+      ],
+    }),
+  },
 };
 const doc = {
   openapi: '3.1.0',
   info: {
     title: 'Serena API',
-    version: '1.3.0',
+    version: '1.4.0',
     description:
       'API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). ' +
       'Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). ' +
@@ -1117,6 +1320,7 @@ const doc = {
       name: 'cancellation-policy',
       description: 'Política versionada de cancelamento/falta/remarcação (F3.2).',
     },
+    { name: 'scheduling', description: 'Agendamentos, remarcação e desfechos (F3.3).' },
     { name: 'platform', description: 'Saúde da API.' },
   ],
   components: {

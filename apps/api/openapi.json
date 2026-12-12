@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serena API",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). Não descreve as rotas HTML (/ , /app, /admin) nem as ferramentas de sandbox (dev). Artefato gerado por `pnpm --filter @serena/api export:openapi` — o CI compara com o commitado."
   },
   "servers": [
@@ -47,6 +47,10 @@
     {
       "name": "cancellation-policy",
       "description": "Política versionada de cancelamento/falta/remarcação (F3.2)."
+    },
+    {
+      "name": "scheduling",
+      "description": "Agendamentos, remarcação e desfechos (F3.3)."
     },
     {
       "name": "platform",
@@ -1725,6 +1729,545 @@
         "required": [
           "policy",
           "isDefault"
+        ],
+        "additionalProperties": false
+      },
+      "AppointmentCreated": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "appointmentId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "AWAITING_RESCHEDULE",
+                  "COMPLETED",
+                  "NO_SHOW",
+                  "CANCELLED"
+                ]
+              },
+              "professionalId": {
+                "type": "string"
+              },
+              "patientId": {
+                "type": "string"
+              },
+              "creditLotId": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "sessionDurationMin": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "PATIENT",
+                  "ADMIN"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "appointmentId",
+              "status",
+              "professionalId",
+              "patientId",
+              "creditLotId",
+              "startsAt",
+              "endsAt",
+              "sessionDurationMin",
+              "origin",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "appointment",
+          "replayed"
+        ],
+        "additionalProperties": false
+      },
+      "AppointmentView": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "AWAITING_RESCHEDULE",
+              "COMPLETED",
+              "NO_SHOW",
+              "CANCELLED"
+            ]
+          },
+          "professionalId": {
+            "type": "string"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "creditLotId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "sessionDurationMin": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "PATIENT",
+              "ADMIN"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointmentId",
+          "status",
+          "professionalId",
+          "patientId",
+          "creditLotId",
+          "startsAt",
+          "endsAt",
+          "sessionDurationMin",
+          "origin",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "AppointmentListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "appointmentId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "SCHEDULED",
+                    "AWAITING_RESCHEDULE",
+                    "COMPLETED",
+                    "NO_SHOW",
+                    "CANCELLED"
+                  ]
+                },
+                "professionalId": {
+                  "type": "string"
+                },
+                "patientId": {
+                  "type": "string"
+                },
+                "creditLotId": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": "string"
+                },
+                "sessionDurationMin": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "PATIENT",
+                    "ADMIN"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "appointmentId",
+                "status",
+                "professionalId",
+                "patientId",
+                "creditLotId",
+                "startsAt",
+                "endsAt",
+                "sessionDurationMin",
+                "origin",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "AppointmentDetailResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "appointmentId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SCHEDULED",
+                  "AWAITING_RESCHEDULE",
+                  "COMPLETED",
+                  "NO_SHOW",
+                  "CANCELLED"
+                ]
+              },
+              "professionalId": {
+                "type": "string"
+              },
+              "patientId": {
+                "type": "string"
+              },
+              "creditLotId": {
+                "type": "string"
+              },
+              "startsAt": {
+                "type": "string"
+              },
+              "endsAt": {
+                "type": "string"
+              },
+              "sessionDurationMin": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "PATIENT",
+                  "ADMIN"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "appointmentId",
+              "status",
+              "professionalId",
+              "patientId",
+              "creditLotId",
+              "startsAt",
+              "endsAt",
+              "sessionDurationMin",
+              "origin",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "transition": {
+                  "type": "string",
+                  "enum": [
+                    "BOOKED",
+                    "RESCHEDULED",
+                    "CANCELLED",
+                    "COMPLETED",
+                    "NO_SHOW",
+                    "AWAITING_RESCHEDULE",
+                    "CORRECTED"
+                  ]
+                },
+                "fromStatus": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "SCHEDULED",
+                        "AWAITING_RESCHEDULE",
+                        "COMPLETED",
+                        "NO_SHOW",
+                        "CANCELLED"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "toStatus": {
+                  "type": "string",
+                  "enum": [
+                    "SCHEDULED",
+                    "AWAITING_RESCHEDULE",
+                    "COMPLETED",
+                    "NO_SHOW",
+                    "CANCELLED"
+                  ]
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "policyVersion": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "creditOutcome": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "RETURN",
+                        "CONSUME"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "transition",
+                "fromStatus",
+                "toStatus",
+                "actor",
+                "reason",
+                "policyVersion",
+                "creditOutcome",
+                "startsAt",
+                "occurredAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "appointment",
+          "history"
+        ],
+        "additionalProperties": false
+      },
+      "CancellationPreviewResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "permitted": {
+            "type": "boolean"
+          },
+          "creditOutcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "RETURN",
+                  "CONSUME"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "leadMs": {
+            "type": "number"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "permitted",
+          "creditOutcome",
+          "reasonCode",
+          "policyVersion",
+          "leadMs",
+          "startsAt",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "BookAppointmentBody": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationMin": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "startsAt",
+          "durationMin"
+        ],
+        "additionalProperties": false
+      },
+      "RescheduleBody": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "startsAt"
+        ],
+        "additionalProperties": false
+      },
+      "CancelBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "AwaitingBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "CorrectBody": {
+        "type": "object",
+        "properties": {
+          "toStatus": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "NO_SHOW",
+              "CANCELLED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "toStatus",
+          "reason"
         ],
         "additionalProperties": false
       },
@@ -5122,6 +5665,550 @@
           },
           "422": {
             "description": "Violação de invariante/limite (ADMIN_OUTCOME_IMMUTABLE…)."
+          }
+        }
+      }
+    },
+    "/v1/appointments": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Agendamento atômico (§9.2): reserva crédito + INSERT com EXCLUDE na mesma transação.",
+        "description": "Requer sessão de paciente (próprio) ou profissional (em nome, com override D-05).",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookAppointmentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Horário ocupado (SLOT_TAKEN) ou Idempotency-Key reusada com corpo diferente."
+          },
+          "422": {
+            "description": "Sem créditos (NO_CREDITS), fora da grade (OUTSIDE_AVAILABILITY), passado (SLOT_IN_PAST), antecedência (OUTSIDE_LEAD_WINDOW/BEYOND_MAX_LEAD)."
+          }
+        }
+      }
+    },
+    "/v1/appointments/me": {
+      "get": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Agendamentos do paciente autenticado.",
+        "description": "Requer sessão de paciente.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}": {
+      "get": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Detalhe com histórico completo (dono ou profissional do tenant).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Agendamento não encontrado (não vaza existência)."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}/cancellation-preview": {
+      "get": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "previewOutcome (§8): a MESMA decisão do servidor (evaluate puro do cancellation-policy).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancellationPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Agendamento não encontrado ou não pré-visível."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}/reschedule": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Remarcação atômica (§9.3): crédito intocado; rebook do AWAITING_RESCHEDULE reserva de novo.",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Novo horário ocupado (SLOT_TAKEN — original intacto) ou estado mudou."
+          },
+          "422": {
+            "description": "Janela do paciente estourada (RESCHEDULE_TOO_LATE) ou passado."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}/cancel": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Cancelamento por política (§9.4): RETURN/CONSUME decidido pelo servidor.",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "409": {
+            "description": "Estado mudou (APPOINTMENT_STATE_CHANGED)."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}/complete": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Sessão realizada (§9.5) — consome o crédito reservado.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}/no-show": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Falta registrada (§9.5) — desfecho vem da política (noShowOutcome).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}/awaiting-reschedule": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Profissional cancela e exige novo horário (D-07): crédito devolvido, status AWAITING_RESCHEDULE.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AwaitingBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/appointments/{id}/correct": {
+      "post": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Correção administrativa (D-08): motivo obrigatório + lançamentos compensatórios no ledger.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "ID do agendamento."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "422": {
+            "description": "Sem mudança real (NO_OP_CORRECTION) ou crédito devolvido já gasto (CREDIT_ALREADY_SPENT)."
+          }
+        }
+      }
+    },
+    "/v1/agenda": {
+      "get": {
+        "tags": [
+          "scheduling"
+        ],
+        "summary": "Agenda da profissional no intervalo [from, to).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Início do intervalo (ISO)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Fim do intervalo (ISO, exclusivo)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
           }
         }
       }
