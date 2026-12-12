@@ -9,6 +9,7 @@ import {
   Package2,
   ScrollText,
   Settings,
+  ShieldCheck,
   UsersRound,
 } from 'lucide-react';
 import { useAuth } from '../auth';
@@ -21,6 +22,7 @@ const NAV = [
   { to: '/pagamentos', label: 'Pagamentos', icon: CreditCard },
   { to: '/relatorios', label: 'Relatórios', icon: ChartPie },
   { to: '/auditoria', label: 'Auditoria', icon: ScrollText },
+  { to: '/privacidade', label: 'Privacidade', icon: ShieldCheck },
   { to: '/configuracoes', label: 'Configurações', icon: Settings },
 ] as const;
 

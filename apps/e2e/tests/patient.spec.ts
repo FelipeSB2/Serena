@@ -67,6 +67,7 @@ test.describe('web-patient (/app)', () => {
     // Onboarding do paciente (F1.5): completa o cadastro clínico.
     await page.goto('/app/completar-cadastro');
     await page.getByLabel('Telefone (opcional)').fill('(11) 98765-4321');
+    await page.getByText('Li e aceito os Termos de Uso').click();
     await page.getByRole('button', { name: 'Concluir cadastro' }).click();
     await expect(page.getByRole('heading', { name: /^Olá, Maria!/ })).toBeVisible();
 

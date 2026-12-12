@@ -63,6 +63,7 @@ test.describe('fluxo de compra (F2.5)', () => {
       // Sem perfil: o formulário aparece (após o "Verificando cadastro…").
       await phone.waitFor({ state: 'visible', timeout: 5_000 });
       await phone.fill('(11) 97654-3210');
+      await page.getByText('Li e aceito os Termos de Uso').click();
       await page.getByRole('button', { name: 'Concluir cadastro' }).click();
     } catch {
       // Perfil já existe: a tela redireciona sozinha para o início.

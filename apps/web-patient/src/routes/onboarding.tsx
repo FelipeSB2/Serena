@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError } from '@serena/contracts';
 import { Alert, Button, Field, Input } from '@serena/ui';
-import { createPatientProfile, fetchMyPatientProfile } from '../api';
+import { createPatientProfile, fetchMyPatientProfile, fetchPrivacyDocuments } from '../api';
 import { useAuth } from '../auth';
 
 /**
@@ -20,7 +20,11 @@ export function OnboardingScreen() {
   const [phone, setPhone] = useState('');
   const [cpf, setCpf] = useState('');
   const [birthDate, setBirthDate] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // F6.3 (LGPD): versões correntes para o aceite do cadastro.
+  const documents = useQuery({ queryKey: ['privacy-documents'], queryFn: fetchPrivacyDocuments });
 
   const create = useMutation({
     mutationFn: createPatientProfile,
@@ -41,12 +45,25 @@ export function OnboardingScreen() {
   function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!acceptedTerms) {
+      setError('Confirme a leitura dos Termos de Uso e da Política de Privacidade.');
+      return;
+    }
+    const docs = documents.data?.documents;
     create.mutate({
       fullName,
       email,
       phone: phone.trim() || undefined,
       cpf: cpf.trim() || undefined,
       birthDate: birthDate || undefined,
+      ...(docs
+        ? {
+            privacyConsent: {
+              termsVersion: docs.termsVersion,
+              privacyPolicyVersion: docs.privacyPolicyVersion,
+            },
+          }
+        : {}),
     });
   }
 
@@ -106,7 +123,25 @@ export function OnboardingScreen() {
           />
         )}
       </Field>
-      <Button type="submit" size="lg" loading={create.isPending} className="w-full">
+      <label className="mt-2 flex items-start gap-2 text-xs text-ink">
+        <input
+          type="checkbox"
+          checked={acceptedTerms}
+          onChange={(e) => setAcceptedTerms(e.target.checked)}
+          className="mt-0.5 size-4 accent-[var(--color-primary)]"
+        />
+        <span>
+          Li e aceito os Termos de Uso e a Política de Privacidade (LGPD) — o aceite fica registrado
+          com as versões vigentes.
+        </span>
+      </label>
+      <Button
+        type="submit"
+        size="lg"
+        loading={create.isPending}
+        disabled={!acceptedTerms}
+        className="w-full"
+      >
         Concluir cadastro
       </Button>
     </form>

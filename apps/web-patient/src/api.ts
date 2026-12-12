@@ -12,6 +12,7 @@ import {
   packageListResponseSchema,
   patientCreatedSchema,
   patientResponseSchema,
+  privacyDocumentsResponseSchema,
   purchaseCreatedSchema,
   purchaseListResponseSchema,
   sessionGrantedSchema,
@@ -25,6 +26,7 @@ import {
   type PackageTemplate,
   type Patient,
   type PatientCreated,
+  type PrivacyDocumentsResponse,
   type Purchase,
   type PurchaseCreated,
   type SessionUser,
@@ -115,9 +117,17 @@ export async function createPatientProfile(input: {
   phone?: string;
   cpf?: string;
   birthDate?: string;
+  /** F6.3 (LGPD): aceite dos termos — vai no evento e o privacy registra o consentimento. */
+  privacyConsent?: { termsVersion: number; privacyPolicyVersion: number };
 }): Promise<PatientCreated> {
   const raw = await apiFetch<unknown>(`${V1}/patients`, { method: 'POST', body: input });
   return patientCreatedSchema.parse(raw);
+}
+
+// --- privacidade (F6.3, LGPD) ---
+
+export async function fetchPrivacyDocuments(): Promise<PrivacyDocumentsResponse> {
+  return privacyDocumentsResponseSchema.parse(await apiFetch<unknown>(`${V1}/privacy/documents`));
 }
 
 export async function fetchActivePackages(): Promise<PackageTemplate[]> {

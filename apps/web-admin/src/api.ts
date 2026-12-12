@@ -28,6 +28,8 @@ import {
   patientListResponseSchema,
   patientResponseSchema,
   paymentListResponseSchema,
+  privacyConsentListResponseSchema,
+  privacyRequestCreatedResponseSchema,
   professionalResponseSchema,
   sessionGrantedSchema,
   type AppointmentView,
@@ -38,6 +40,8 @@ import {
   type PackageTemplate,
   type Patient,
   type PatientCreated,
+  type PrivacyConsentListResponse,
+  type PrivacyRequestCreatedResponse,
   type Payment,
   type Professional,
   type SessionUser,
@@ -299,4 +303,24 @@ export async function fetchFinancialReport(
 export function reportCsvUrl(kind: 'appointments' | 'financial', from: Date, to: Date): string {
   const qs = `?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}&format=csv`;
   return `${V1}/reports/${kind}${qs}`;
+}
+
+// --- privacidade (F6.2, LGPD) ---
+
+export async function listPrivacyConsents(patientId: string): Promise<PrivacyConsentListResponse> {
+  const raw = await apiFetch<unknown>(
+    `${V1}/privacy/consents?patientId=${encodeURIComponent(patientId)}`,
+  );
+  return privacyConsentListResponseSchema.parse(raw);
+}
+
+export async function createPrivacyRequest(
+  patientId: string,
+  kind: 'EXPORT' | 'ANONYMIZE',
+): Promise<PrivacyRequestCreatedResponse> {
+  const raw = await apiFetch<unknown>(`${V1}/privacy/requests`, {
+    method: 'POST',
+    body: { patientId, kind },
+  });
+  return privacyRequestCreatedResponseSchema.parse(raw);
 }

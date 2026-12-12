@@ -42,6 +42,7 @@ test.describe('preferências de notificação (F5.3)', () => {
       // Sem perfil: o formulário aparece (após o "Verificando cadastro…").
       await phone.waitFor({ state: 'visible', timeout: 5_000 });
       await phone.fill('(11) 97654-3210');
+      await page.getByText('Li e aceito os Termos de Uso').click();
       await page.getByRole('button', { name: 'Concluir cadastro' }).click();
       await expect(page.getByRole('heading', { name: /^Olá, Bruno!/ })).toBeVisible({
         timeout: 15_000,

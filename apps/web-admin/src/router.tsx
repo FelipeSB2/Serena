@@ -17,6 +17,7 @@ import { PackagesScreen } from './routes/packages';
 import { PaymentsScreen } from './routes/payments';
 import { ReportsScreen } from './routes/reports';
 import { AuditScreen } from './routes/audit';
+import { PrivacyScreen } from './routes/privacy';
 import { NotificationsScreen } from './routes/notifications';
 import { SettingsScreen } from './routes/settings';
 
@@ -121,6 +122,16 @@ const auditRoute = createRoute({
   ),
 });
 
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacidade',
+  component: () => (
+    <RequireAuth>
+      <PrivacyScreen />
+    </RequireAuth>
+  ),
+});
+
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/notificacoes',
@@ -172,6 +183,7 @@ const routeTree = rootRoute.addChildren([
   paymentsRoute,
   reportsRoute,
   auditRoute,
+  privacyRoute,
   notificationsRoute,
   settingsRoute,
   notFoundRoute,

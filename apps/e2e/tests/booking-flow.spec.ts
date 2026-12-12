@@ -76,6 +76,7 @@ test.describe('fluxo de agendamento (F3.4)', () => {
     try {
       await phone.waitFor({ state: 'visible', timeout: 5_000 });
       await phone.fill('(11) 97654-3210');
+      await page.getByText('Li e aceito os Termos de Uso').click();
       await page.getByRole('button', { name: 'Concluir cadastro' }).click();
     } catch {
       // Perfil já existe: redireciona sozinho.
