@@ -74,6 +74,12 @@ test.describe('privacidade e LGPD (F6.3)', () => {
     await page.getByLabel('E-mail').fill(PATIENT.email);
     await page.getByLabel('Senha', { exact: true }).fill(PATIENT.password);
     await page.getByRole('button', { name: 'Entrar' }).click();
+    // Espera o login concluir ANTES de navegar — um goto imediato cancela o POST
+    // em voo (trace: `POST /v1/auth/login -> canceled`) e o onboarding morre em
+    // 401 "Autenticação necessária" quando a suíte chega carregada.
+    await expect(page.getByRole('heading', { name: /^Olá, Lígia!/ })).toBeVisible({
+      timeout: 15_000,
+    });
 
     // Onboarding: sem o aceite o botão fica desabilitado; com o aceite conclui.
     await page.goto('/app/completar-cadastro');
