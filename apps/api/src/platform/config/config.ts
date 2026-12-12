@@ -76,6 +76,13 @@ const schema = z.object({
   // a publicação dos textos é pendência do usuário (checklist 15.3).
   TERMS_VERSION: z.coerce.number().int().min(1).max(999).default(1),
   PRIVACY_POLICY_VERSION: z.coerce.number().int().min(1).max(999).default(1),
+  // platform (F6.4, §13.1 P-06): rate limit por IP nas rotas de autenticação.
+  RATE_LIMIT_IP_MAX: z.coerce.number().int().min(5).default(50),
+  RATE_LIMIT_IP_WINDOW_SEC: z.coerce.number().int().min(10).max(3600).default(60),
+  // platform (F6.4, P-05): retenção do outbox/consumidores e dos envios (LGPD).
+  OUTBOX_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+  PROCESSED_EVENTS_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  NOTIFICATIONS_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 });
 
 export interface AppConfig {
@@ -107,6 +114,11 @@ export interface AppConfig {
   autoClosePollMs: number;
   termsVersion: number;
   privacyPolicyVersion: number;
+  rateLimitIpMax: number;
+  rateLimitIpWindowSec: number;
+  outboxRetentionDays: number;
+  processedEventsRetentionDays: number;
+  notificationsRetentionDays: number;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -146,5 +158,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     autoClosePollMs: c.AUTO_CLOSE_POLL_MS,
     termsVersion: c.TERMS_VERSION,
     privacyPolicyVersion: c.PRIVACY_POLICY_VERSION,
+    rateLimitIpMax: c.RATE_LIMIT_IP_MAX,
+    rateLimitIpWindowSec: c.RATE_LIMIT_IP_WINDOW_SEC,
+    outboxRetentionDays: c.OUTBOX_RETENTION_DAYS,
+    processedEventsRetentionDays: c.PROCESSED_EVENTS_RETENTION_DAYS,
+    notificationsRetentionDays: c.NOTIFICATIONS_RETENTION_DAYS,
   };
 }

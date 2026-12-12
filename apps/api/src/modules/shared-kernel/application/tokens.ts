@@ -13,4 +13,5 @@ export const TOKENS = {
   EVENT_HANDLER_REGISTRY: Symbol('EventHandlerRegistry'),
   IDEMPOTENCY: Symbol('IdempotencyService'),
   JOB_REGISTRY: Symbol('JobRegistry'),
+  REQUEST_ID_CONTEXT: Symbol('RequestIdContext'),
 } as const;

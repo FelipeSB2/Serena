@@ -9,6 +9,7 @@ import {
   OutboxDispatcher,
   PgOutbox,
   PgUnitOfWork,
+  RequestIdContext,
   SystemClock,
   TOKENS,
   UuidV7Generator,
@@ -25,6 +26,7 @@ import { HealthController } from './http/health.controller';
 import { SandboxToolsController } from './http/sandbox-tools.controller';
 import { StatusController } from './http/status.controller';
 import { JobScheduler } from './jobs/job-scheduler';
+import { RetainEvents } from './jobs/retain-events';
 import { createLogger } from './logger';
 import { PLATFORM_TOKENS } from './tokens';
 
@@ -108,6 +110,30 @@ export class PlatformModule {
             new IdempotencyService(db, txm, clock),
         },
         { provide: TOKENS.JOB_REGISTRY, useFactory: () => new JobRegistry() },
+        { provide: TOKENS.REQUEST_ID_CONTEXT, useFactory: () => new RequestIdContext() },
+        {
+          // F6.4 (P-05): retenção do outbox PUBLISHED, processed_events e envios SENT.
+          provide: PLATFORM_TOKENS.RETENTION_JOB,
+          inject: [TOKENS.JOB_REGISTRY, TOKENS.DATABASE, PLATFORM_TOKENS.CONFIG, TOKENS.LOGGER],
+          useFactory: (jobs: JobRegistry, db: Database, config: AppConfig, logger: Logger) => {
+            jobs.register({
+              name: 'platform.retain-events',
+              intervalMs: 15 * 60_000,
+              run: async () => {
+                await new RetainEvents(
+                  db,
+                  {
+                    outboxRetentionDays: config.outboxRetentionDays,
+                    processedEventsRetentionDays: config.processedEventsRetentionDays,
+                    notificationsRetentionDays: config.notificationsRetentionDays,
+                  },
+                  logger,
+                ).execute();
+              },
+            });
+            return true;
+          },
+        },
         {
           provide: PLATFORM_TOKENS.OUTBOX_DISPATCHER,
           inject: [

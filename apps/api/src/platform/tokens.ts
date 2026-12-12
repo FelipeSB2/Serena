@@ -7,4 +7,5 @@ export const PLATFORM_TOKENS = {
   POOL: Symbol('PgPool'),
   OUTBOX_DISPATCHER: Symbol('OutboxDispatcher'),
   JOB_SCHEDULER: Symbol('JobScheduler'),
+  RETENTION_JOB: Symbol('RetainEventsJob'),
 } as const;

@@ -18,3 +18,5 @@ export { PgOutbox } from './infrastructure/pg/pg-outbox';
 export { OutboxDispatcher } from './infrastructure/outbox-dispatcher';
 export { migrate, discoverMigrations } from './infrastructure/migrator';
 export * from './application/job-registry';
+export { RequestIdContext } from './application/request-id-context';
+export type { RequestScope } from './application/request-id-context';

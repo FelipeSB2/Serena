@@ -61,6 +61,11 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   autoClosePollMs: 900_000,
   termsVersion: 1,
   privacyPolicyVersion: 1,
+  rateLimitIpMax: 50,
+  rateLimitIpWindowSec: 60,
+  outboxRetentionDays: 7,
+  processedEventsRetentionDays: 30,
+  notificationsRetentionDays: 90,
   ...over,
 });
 

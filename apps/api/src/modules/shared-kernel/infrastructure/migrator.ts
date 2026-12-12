@@ -51,8 +51,19 @@ export async function discoverMigrations(modulesRoot: string): Promise<Migration
   return found;
 }
 
-export async function migrate(pool: Pool, modulesRoot: string): Promise<{ applied: string[] }> {
-  const migrations = await discoverMigrations(modulesRoot);
+/** Opções do migrador (F6.4): `to` = aplicar tudo com id ESTRITAMENTE ANTERIOR
+ *  (fronteira exclusiva) — usado pelo teste de migração INCREMENTAL. */
+export interface MigrateOptions {
+  to?: string;
+}
+
+export async function migrate(
+  pool: Pool,
+  modulesRoot: string,
+  options: MigrateOptions = {},
+): Promise<{ applied: string[] }> {
+  const discovered = await discoverMigrations(modulesRoot);
+  const migrations = options.to ? discovered.filter((m) => m.id < options.to!) : discovered;
   const client = await pool.connect();
   const applied: string[] = [];
   try {

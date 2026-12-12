@@ -1,4 +1,5 @@
 import type { Clock, IdGenerator } from '../../shared-kernel/public-api';
+import type { RequestIdContext } from '../../shared-kernel/public-api';
 import type { AuditEntry, AuditRecordInput } from '../domain/entry';
 import { computeRowHash, redactForAudit } from '../domain/entry';
 import type { AuditRepository } from './ports';
@@ -19,6 +20,7 @@ export class RecordAudit {
     private readonly repo: AuditRepository,
     private readonly ids: IdGenerator,
     private readonly clock: Clock,
+    private readonly requestIds?: RequestIdContext,
   ) {}
 
   async record(input: AuditRecordInput): Promise<void> {
@@ -37,7 +39,7 @@ export class RecordAudit {
       before: redactForAudit(input.before ?? null),
       after: redactForAudit(input.after ?? null),
       reason: input.reason ?? null,
-      requestId: null, // enriquecimento via ALS na Fase 6 (dívida registrada)
+      requestId: this.requestIds?.getRequestId() ?? null, // F6.4: via ALS — jobs ficam NULL
       source: input.source ?? 'use-case',
       prevHash: last?.rowHash ?? '',
       rowHash: '',
