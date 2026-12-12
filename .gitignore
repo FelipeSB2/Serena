@@ -9,3 +9,4 @@ coverage
 reports
 test-results
 playwright-report
+.backup-test
