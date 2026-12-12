@@ -37,6 +37,18 @@ import type { AuditRecorder } from './modules/audit/public-api';
 import { DashboardModule } from './modules/dashboard/public-api';
 import { DASHBOARD_TOKENS } from './modules/dashboard/public-api';
 import {
+  OnPatientRegistered as OnPatientRegisteredConsent,
+  PATIENT_REGISTERED_EVENT as PATIENT_REGISTERED_CONSENT_EVENT,
+  PRIVACY_TOKENS,
+  PrivacyModule,
+} from './modules/privacy/public-api';
+import type {
+  LiveSessionsGuard,
+  PersonalDataProvider,
+  PrivacyRepository,
+} from './modules/privacy/public-api';
+import { AesGcmFieldCipher } from './modules/patients/public-api';
+import {
   ConsoleEmailChannel,
   InMemoryEmailChannel,
   NOTIFICATION_TOKENS,
@@ -97,6 +109,8 @@ const APPOINTMENT_REMINDER_HANDLERS = Symbol('AppointmentReminderHandlersRegistr
 const SPEC10_OPERATIONAL_HANDLERS = Symbol('Spec10OperationalHandlersRegistration');
 /** F4.1: consumidores de eventos de JOB com efeito financeiro (trilha de auditoria). */
 const AUDIT_JOB_EVENT_HANDLERS = Symbol('AuditJobEventHandlersRegistration');
+/** F6.2 (M14): consentimento do cadastro — privacy consome o PatientRegistered. */
+const PRIVACY_CONSENT_HANDLER = Symbol('PrivacyConsentHandlerRegistration');
 
 /**
  * F1.4 (D-F1.4-5): adapters das portas estruturais identity ↔ professionals. Ambos são
@@ -226,6 +240,337 @@ function patientNameProvider(): Provider {
   };
 }
 
+/**
+ * F6.2 (M14, LGPD): guarda de sessões vivas — blocking da anonimização enquanto
+ * o titular tem agendamento/aguardando remarcação (D-09: qualquer tenant).
+ */
+function liveSessionsGuardProvider(): Provider<LiveSessionsGuard> {
+  return {
+    provide: PRIVACY_TOKENS.LIVE_SESSIONS_GUARD,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database) => ({
+      hasLiveSessions: async (patientId: string) => {
+        const { rows } = await db.query(
+          `SELECT 1 FROM scheduling.appointments
+            WHERE patient_id = $1 AND status IN ('SCHEDULED', 'AWAITING_RESCHEDULE') LIMIT 1`,
+          [patientId],
+        );
+        return rows.length > 0;
+      },
+    }),
+  };
+}
+
+interface PatientAnchorRow {
+  id: string;
+  user_id: string | null;
+  full_name: string;
+  email: string;
+}
+
+/**
+ * F6.2 (M14, LGPD): PersonalDataProvider de cada módulo, na ORDEM de anonimização —
+ * notifications primeiro (casa pelo e-mail/nome ORIGINAIS), depois patients, identity;
+ * preservados por obrigação legal (scheduling, financial, audit) por último.
+ * Escopo do titular (D-09): a linha âncora + as linhas da MESMA conta (a pessoa).
+ */
+function privacyPersonalDataProviders(config: AppConfig): Provider<PersonalDataProvider[]> {
+  return {
+    provide: PRIVACY_TOKENS.PERSONAL_DATA_PROVIDERS,
+    inject: [TOKENS.DATABASE],
+    useFactory: (db: Database): PersonalDataProvider[] => {
+      const cipher = new AesGcmFieldCipher(config.fieldEncKey);
+
+      async function anchor(patientId: string): Promise<PatientAnchorRow | null> {
+        const { rows } = await db.query<PatientAnchorRow>(
+          `SELECT id, user_id, full_name, email FROM patients.patients WHERE id = $1`,
+          [patientId],
+        );
+        return rows[0] ?? null;
+      }
+
+      /** Linhas da MESMA conta (a pessoa) — id da âncora OU mesmo user_id. */
+      async function personRows(patientId: string): Promise<PatientAnchorRow[]> {
+        const a = await anchor(patientId);
+        if (!a) return [];
+        const { rows } = await db.query<PatientAnchorRow>(
+          `SELECT id, user_id, full_name, email FROM patients.patients
+            WHERE id = $1 OR (user_id IS NOT NULL AND user_id = $2)`,
+          [patientId, a.user_id],
+        );
+        return rows;
+      }
+
+      async function subjectEmails(patientId: string): Promise<string[]> {
+        const rows = await personRows(patientId);
+        return rows.map((r) => r.email).filter((e) => e && !e.startsWith('anon.'));
+      }
+
+      const notifications: PersonalDataProvider = {
+        key: 'notifications',
+        export: async (patientId) => {
+          const emails = await subjectEmails(patientId);
+          const name = (await anchor(patientId))?.full_name;
+          if (emails.length === 0 || !name) return { patient: [], aboutPatient: [] };
+          const { rows } = await db.query<{
+            template_key: string;
+            status: string;
+            recipient: string;
+            sent_at: Date | null;
+          }>(
+            `SELECT template_key, status, recipient, sent_at FROM notifications.notifications
+              WHERE recipient = ANY($1::text[]) OR payload->>'patientName' = $2
+              ORDER BY created_at DESC LIMIT 200`,
+            [emails, name],
+          );
+          const own = rows.filter((r) => emails.includes(r.recipient));
+          const about = rows.filter((r) => !emails.includes(r.recipient));
+          return {
+            patient: own.map((r) => ({
+              templateKey: r.template_key,
+              status: r.status,
+              sentAt: r.sent_at,
+            })),
+            aboutPatient: about.map((r) => ({
+              templateKey: r.template_key,
+              status: r.status,
+              sentAt: r.sent_at,
+            })),
+          };
+        },
+        anonymize: async (patientId) => {
+          const emails = await subjectEmails(patientId);
+          const name = (await anchor(patientId))?.full_name;
+          const { rowCount } = await db.query(
+            `DELETE FROM notifications.notifications
+              WHERE recipient = ANY($1::text[]) OR payload->>'patientName' = $2`,
+            [emails, name ?? ''],
+          );
+          return {
+            key: 'notifications',
+            changed: rowCount ?? 0,
+            detail:
+              'envios do titular apagados (registro operacional — nem financeiro nem de atendimento)',
+          };
+        },
+      };
+
+      const patientsProvider: PersonalDataProvider = {
+        key: 'patients',
+        export: async (patientId) => {
+          const a = await anchor(patientId);
+          if (!a) return null;
+          const { rows } = await db.query<{
+            professional_id: string;
+            full_name: string;
+            email: string;
+            phone: string | null;
+            birth_date: string | null;
+            cpf_enc: Buffer | null;
+          }>(
+            `SELECT professional_id, full_name, email, phone, birth_date, cpf_enc
+               FROM patients.patients WHERE id = $1
+                OR (user_id IS NOT NULL AND user_id = $2)`,
+            [patientId, a.user_id],
+          );
+          return {
+            profiles: rows.map((r) => ({
+              tenant: r.professional_id,
+              fullName: r.full_name,
+              email: r.email,
+              phone: r.phone,
+              birthDate: r.birth_date,
+              cpf: r.cpf_enc ? cipher.decrypt(r.cpf_enc) : null,
+            })),
+          };
+        },
+        anonymize: async (patientId) => {
+          const a = await anchor(patientId);
+          if (!a) return { key: 'patients', changed: 0, detail: 'titular inexistente' };
+          const { rowCount } = await db.query(
+            `UPDATE patients.patients
+                SET full_name = 'Titular anonimizado',
+                    email = 'anon.' || id::text || '@serena.invalid',
+                    phone = NULL, cpf_enc = NULL, cpf_blind = NULL, birth_date = NULL
+              WHERE id = $1 OR (user_id IS NOT NULL AND user_id = $2)`,
+            [patientId, a.user_id],
+          );
+          return {
+            key: 'patients',
+            changed: rowCount ?? 0,
+            detail:
+              'identificadores removidos (nome/e-mail anônimos, CPF/nascimento/telefone zerados)',
+          };
+        },
+      };
+
+      const identityProvider: PersonalDataProvider = {
+        key: 'identity',
+        export: async (patientId) => {
+          const a = await anchor(patientId);
+          if (!a?.user_id) return { note: 'sem conta vinculada (cadastro offline)' };
+          const { rows } = await db.query<{
+            email: string;
+            name: string;
+            role: string;
+            email_verified_at: Date | null;
+            created_at: Date;
+          }>(
+            `SELECT email, name, role, email_verified_at, created_at FROM identity.users WHERE id = $1`,
+            [a.user_id],
+          );
+          const u = rows[0];
+          if (!u) return { note: 'sem conta vinculada' };
+          return {
+            email: u.email,
+            name: u.name,
+            role: u.role,
+            emailVerifiedAt: u.email_verified_at,
+            createdAt: u.created_at,
+          };
+        },
+        anonymize: async (patientId) => {
+          const a = await anchor(patientId);
+          if (!a?.user_id) {
+            return {
+              key: 'identity',
+              changed: 0,
+              detail: 'sem conta vinculada (cadastro offline)',
+            };
+          }
+          const upd = await db.query(
+            `UPDATE identity.users
+                SET email = 'anon.' || id::text || '@serena.invalid', name = 'Titular anonimizado'
+              WHERE id = $1`,
+            [a.user_id],
+          );
+          const delReset = await db.query(
+            `DELETE FROM identity.password_reset_tokens WHERE user_id = $1`,
+            [a.user_id],
+          );
+          const delVerify = await db.query(
+            `DELETE FROM identity.email_verification_tokens WHERE user_id = $1`,
+            [a.user_id],
+          );
+          return {
+            key: 'identity',
+            changed: (upd.rowCount ?? 0) + (delReset.rowCount ?? 0) + (delVerify.rowCount ?? 0),
+            detail:
+              'conta tornada anônima (login antigo não existe mais); tokens apagados; sessões mantidas (trilha de segurança, sem PII)',
+          };
+        },
+      };
+
+      const schedulingProvider: PersonalDataProvider = {
+        key: 'scheduling',
+        export: async (patientId) => {
+          const { rows } = await db.query<{
+            id: string;
+            starts_at: Date;
+            ends_at: Date;
+            status: string;
+          }>(
+            `SELECT id, starts_at, ends_at, status FROM scheduling.appointments
+              WHERE patient_id = $1 ORDER BY starts_at ASC`,
+            [patientId],
+          );
+          return {
+            sessions: rows.map((r) => ({
+              appointmentId: r.id,
+              startsAt: r.starts_at,
+              endsAt: r.ends_at,
+              status: r.status,
+            })),
+          };
+        },
+        anonymize: async () => ({
+          key: 'scheduling',
+          changed: 0,
+          detail:
+            'preservado por obrigação legal (registro de atendimento; apenas FKs pseudônimas)',
+        }),
+      };
+
+      const financialProvider: PersonalDataProvider = {
+        key: 'financial',
+        export: async (patientId) => {
+          const [purchases, lots, ledger, payments] = await Promise.all([
+            db.query(
+              `SELECT id, status, terms_snapshot, terms_accepted_at, created_at FROM purchases.purchases WHERE patient_id = $1 ORDER BY created_at`,
+              [patientId],
+            ),
+            db.query(
+              `SELECT id, origin, total, available, reserved, consumed, expired, expires_at, created_at FROM credits.credit_lots WHERE patient_id = $1 ORDER BY created_at`,
+              [patientId],
+            ),
+            db.query(
+              `SELECT operation, quantity, reason, occurred_at FROM credits.ledger_entries WHERE patient_id = $1 ORDER BY occurred_at`,
+              [patientId],
+            ),
+            db.query(
+              `SELECT id, status, amount_cents, created_at FROM payments.payments WHERE patient_id = $1 ORDER BY created_at`,
+              [patientId],
+            ),
+          ]);
+          return {
+            purchases: purchases.rows,
+            creditLots: lots.rows,
+            ledger: ledger.rows,
+            payments: payments.rows,
+          };
+        },
+        anonymize: async () => ({
+          key: 'financial',
+          changed: 0,
+          detail: 'preservado por obrigação legal (integridade do ledger; apenas FKs pseudônimas)',
+        }),
+      };
+
+      const auditProvider: PersonalDataProvider = {
+        key: 'audit',
+        export: async (patientId) => {
+          const a = await anchor(patientId);
+          const { rows } = await db.query<{
+            action: string;
+            occurred_at: Date;
+            entity_id: string;
+            reason: string | null;
+          }>(
+            `SELECT action, occurred_at, entity_id, reason FROM audit.audit_log
+              WHERE (actor_kind = 'patient' AND actor_id = $1)
+                 OR after::text LIKE $2
+              ORDER BY occurred_at DESC LIMIT 200`,
+            [a?.user_id, `%"${patientId}"%`],
+          );
+          return {
+            entries: rows.map((r) => ({
+              action: r.action,
+              occurredAt: r.occurred_at,
+              entityId: r.entity_id,
+              reason: r.reason,
+            })),
+          };
+        },
+        anonymize: async () => ({
+          key: 'audit',
+          changed: 0,
+          detail:
+            'trilha imutável por desenho (accountability); e-mails já mascarados na escrita (F4.1)',
+        }),
+      };
+
+      return [
+        notifications,
+        patientsProvider,
+        identityProvider,
+        schedulingProvider,
+        financialProvider,
+        auditProvider,
+      ];
+    },
+  };
+}
+
 /** Composition root: o único lugar que conhece todos os módulos e escolhe os adapters. */
 @Module({})
 export class AppModule {
@@ -336,6 +681,21 @@ export class AppModule {
         inject: [TOKENS.EVENT_HANDLER_REGISTRY, AUDIT_TOKENS.RECORDER],
         useFactory: (registry: EventHandlerRegistry, audit: AuditRecorder) => {
           registerAuditJobEventHandlers(registry, audit);
+          return true;
+        },
+      },
+      {
+        // F6.2 (M14): consentimento do cadastro — o privacy consome o
+        // PatientRegistered.v1 e registra o aceite (payload.privacyConsent).
+        provide: PRIVACY_CONSENT_HANDLER,
+        inject: [TOKENS.EVENT_HANDLER_REGISTRY, PRIVACY_TOKENS.REPOSITORY, TOKENS.CLOCK],
+        useFactory: (registry: EventHandlerRegistry, repo: PrivacyRepository, clock: Clock) => {
+          const handler = new OnPatientRegisteredConsent(repo, clock);
+          registry.register(
+            PATIENT_REGISTERED_CONSENT_EVENT,
+            OnPatientRegisteredConsent.HANDLER_NAME,
+            (e) => handler.handle(e),
+          );
           return true;
         },
       },
@@ -639,6 +999,14 @@ export class AppModule {
           nearExpiryLeadDays: config.purchaseNearExpiryLeadDays,
         }),
         AuditModule.register(),
+        PrivacyModule.register({
+          documents: {
+            termsVersion: config.termsVersion,
+            privacyPolicyVersion: config.privacyPolicyVersion,
+          },
+          guard: liveSessionsGuardProvider(),
+          providers: privacyPersonalDataProviders(config),
+        }),
         DashboardModule.register({ timezoneDirectoryProvider: dashboardTimezoneProvider() }),
       ],
       providers,

@@ -50,6 +50,14 @@ import {
   financialReportRowSchema,
   notificationPreferencesResponseSchema,
   notificationPreferencesBodySchema,
+  privacyDocumentsResponseSchema,
+  privacyConsentListResponseSchema,
+  privacyConsentBodySchema,
+  privacyRequestBodySchema,
+  privacyRequestListResponseSchema,
+  privacyRequestDetailResponseSchema,
+  privacyRequestCreatedResponseSchema,
+  privacyConsentCreatedResponseSchema,
   registerBodySchema,
   sessionGrantedSchema,
   twoFaActivateResponseSchema,
@@ -139,6 +147,14 @@ const schemas: Record<string, Schema> = {
   AuditChainResponse: json(auditChainResponseSchema),
   NotificationPreferencesResponse: json(notificationPreferencesResponseSchema),
   NotificationPreferencesBody: json(notificationPreferencesBodySchema),
+  PrivacyDocumentsResponse: json(privacyDocumentsResponseSchema),
+  PrivacyConsentListResponse: json(privacyConsentListResponseSchema),
+  PrivacyConsentBody: json(privacyConsentBodySchema),
+  PrivacyRequestBody: json(privacyRequestBodySchema),
+  PrivacyRequestListResponse: json(privacyRequestListResponseSchema),
+  PrivacyRequestDetailResponse: json(privacyRequestDetailResponseSchema),
+  PrivacyRequestCreatedResponse: json(privacyRequestCreatedResponseSchema),
+  PrivacyConsentCreatedResponse: json(privacyConsentCreatedResponseSchema),
   AppointmentListResponse: json(appointmentListResponseSchema),
   AppointmentDetailResponse: json(appointmentDetailResponseSchema),
   CancellationPreviewResponse: json(cancellationPreviewResponseSchema),
@@ -1463,12 +1479,82 @@ const paths: Record<string, Record<string, unknown>> = {
       extra: { 404: { description: 'Cadastro de paciente não encontrado.' } },
     }),
   },
+  '/v1/privacy/documents': {
+    get: op({
+      tag: 'privacy',
+      summary: 'Versões correntes dos documentos de consentimento (LGPD).',
+      sec: true,
+      res: 'PrivacyDocumentsResponse',
+    }),
+  },
+  '/v1/privacy/consents': {
+    get: op({
+      tag: 'privacy',
+      summary: 'Consentimentos versionados do titular (registro no cadastro + manuais).',
+      role: 'profissional',
+      sec: true,
+      res: 'PrivacyConsentListResponse',
+      params: [queryUuid('patientId', 'uuid do paciente (obrigatório).')],
+      extra: { 400: { description: 'patientId ausente.' } },
+    }),
+    post: op({
+      tag: 'privacy',
+      summary: 'Registra aceite manual (papel / nova versão) — exclusivo da profissional.',
+      role: 'profissional',
+      sec: true,
+      body: 'PrivacyConsentBody',
+      status: 201,
+      res: 'PrivacyConsentCreated',
+      extra: {
+        403: { description: 'Paciente tentando registrar (PROFESSIONAL_ONLY).' },
+        409: { description: 'Re-aceite da mesma versão devolve a linha existente.' },
+      },
+    }),
+  },
+  '/v1/privacy/requests': {
+    get: op({
+      tag: 'privacy',
+      summary: 'Requisições do titular (exportação/anonimização) — lista.',
+      role: 'profissional',
+      sec: true,
+      res: 'PrivacyRequestListResponse',
+      params: [queryUuid('patientId', 'filtra por titular.')],
+    }),
+    post: op({
+      tag: 'privacy',
+      summary:
+        'Executa EXPORT (dados de todos os módulos) ou ANONYMIZE (remove identificadores, preserva financeiro/atendimento) — síncrono.',
+      role: 'profissional',
+      sec: true,
+      body: 'PrivacyRequestBody',
+      status: 201,
+      res: 'PrivacyRequestCreatedResponse',
+      extra: {
+        403: { description: 'Paciente tentando operar (PROFESSIONAL_ONLY).' },
+        409: {
+          description:
+            'ANONYMIZE_CONFLICT: titular com sessões vivas; anonimize após o fechamento.',
+        },
+      },
+    }),
+  },
+  '/v1/privacy/requests/{id}': {
+    get: op({
+      tag: 'privacy',
+      summary: 'Detalhe da requisição com o resultado integral persistido.',
+      role: 'profissional',
+      sec: true,
+      res: 'PrivacyRequestDetailResponse',
+      params: [pathUuid()],
+      extra: { 404: { description: 'Requisição não encontrada.' } },
+    }),
+  },
 };
 const doc = {
   openapi: '3.1.0',
   info: {
     title: 'Serena API',
-    version: '1.7.0',
+    version: '1.8.0',
     description:
       'API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). ' +
       'Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). ' +

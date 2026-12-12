@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Serena API",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "description": "API do Serena (gestão de pacotes, pagamentos, créditos e cadastros para clínicas de psicologia). Sessões por cookies HttpOnly (serena_access/serena_refresh); erros em problem+json (RFC 9457). Não descreve as rotas HTML (/ , /app, /admin) nem as ferramentas de sandbox (dev). Artefato gerado por `pnpm --filter @serena/api export:openapi` — o CI compara com o commitado."
   },
   "servers": [
@@ -2249,6 +2249,313 @@
         },
         "required": [
           "remindersEnabled"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyDocumentsResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "object",
+            "properties": {
+              "termsVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "privacyPolicyVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "termsVersion",
+              "privacyPolicyVersion"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyConsentListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "consents": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "document": {
+                  "type": "string",
+                  "enum": [
+                    "terms-of-use",
+                    "privacy-policy"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "SELF_SIGNUP",
+                    "INVITE",
+                    "ADMIN"
+                  ]
+                },
+                "acceptedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "document",
+                "version",
+                "origin",
+                "acceptedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "consents"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyConsentBody": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "document": {
+            "type": "string",
+            "enum": [
+              "terms-of-use",
+              "privacy-policy"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "origin": {
+            "default": "ADMIN",
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "INVITE"
+            ]
+          }
+        },
+        "required": [
+          "patientId",
+          "document",
+          "version",
+          "origin"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyRequestBody": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "patientId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "EXPORT",
+              "ANONYMIZE"
+            ]
+          }
+        },
+        "required": [
+          "patientId",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyRequestListResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requests": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "patientId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "EXPORT",
+                    "ANONYMIZE"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "COMPLETED",
+                    "FAILED"
+                  ]
+                },
+                "requestedBy": {
+                  "type": "string"
+                },
+                "requestedAt": {
+                  "type": "string"
+                },
+                "completedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "patientId",
+                "kind",
+                "status",
+                "requestedBy",
+                "requestedAt",
+                "completedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyRequestDetailResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "object",
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "patientId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "EXPORT",
+                  "ANONYMIZE"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "COMPLETED",
+                  "FAILED"
+                ]
+              },
+              "requestedBy": {
+                "type": "string"
+              },
+              "requestedAt": {
+                "type": "string"
+              },
+              "completedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "requestId",
+              "patientId",
+              "kind",
+              "status",
+              "requestedBy",
+              "requestedAt",
+              "completedAt"
+            ],
+            "additionalProperties": false
+          },
+          "result": {}
+        },
+        "required": [
+          "request",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyRequestCreatedResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "status": {
+            "type": "string",
+            "const": "COMPLETED"
+          },
+          "result": {}
+        },
+        "required": [
+          "requestId",
+          "status",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyConsentCreatedResponse": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "consentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "consentId"
         ],
         "additionalProperties": false
       },
@@ -6953,6 +7260,265 @@
           },
           "404": {
             "description": "Cadastro de paciente não encontrado."
+          }
+        }
+      }
+    },
+    "/v1/privacy/documents": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Versões correntes dos documentos de consentimento (LGPD).",
+        "description": "Requer sessão autenticada.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyDocumentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      }
+    },
+    "/v1/privacy/consents": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Consentimentos versionados do titular (registro no cadastro + manuais).",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "query",
+            "required": false,
+            "description": "uuid do paciente (obrigatório).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyConsentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "patientId ausente."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Registra aceite manual (papel / nova versão) — exclusivo da profissional.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyConsentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyConsentCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "403": {
+            "description": "Paciente tentando registrar (PROFESSIONAL_ONLY)."
+          },
+          "409": {
+            "description": "Re-aceite da mesma versão devolve a linha existente."
+          }
+        }
+      }
+    },
+    "/v1/privacy/requests": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Requisições do titular (exportação/anonimização) — lista.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "query",
+            "required": false,
+            "description": "filtra por titular.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyRequestListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Executa EXPORT (dados de todos os módulos) ou ANONYMIZE (remove identificadores, preserva financeiro/atendimento) — síncrono.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyRequestCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "403": {
+            "description": "Paciente tentando operar (PROFESSIONAL_ONLY)."
+          },
+          "409": {
+            "description": "ANONYMIZE_CONFLICT: titular com sessões vivas; anonimize após o fechamento."
+          }
+        }
+      }
+    },
+    "/v1/privacy/requests/{id}": {
+      "get": {
+        "tags": [
+          "privacy"
+        ],
+        "summary": "Detalhe da requisição com o resultado integral persistido.",
+        "description": "Requer sessão de profissional.",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador (UUID).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyRequestDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Corpo/parâmetro inválido (problem+json)."
+          },
+          "401": {
+            "description": "Sessão ausente ou expirada."
+          },
+          "404": {
+            "description": "Requisição não encontrada."
           }
         }
       }

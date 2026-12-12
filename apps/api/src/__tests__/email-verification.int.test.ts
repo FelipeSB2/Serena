@@ -43,6 +43,8 @@ const baseConfig = (over: Partial<AppConfig> = {}): AppConfig => ({
   purchaseNearExpiryLeadDays: 7,
   autoCloseGraceHours: 72,
   autoClosePollMs: 900_000,
+  termsVersion: 1,
+  privacyPolicyVersion: 1,
   ...over,
 });
 

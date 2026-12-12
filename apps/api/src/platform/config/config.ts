@@ -72,6 +72,10 @@ const schema = z.object({
     .max(24 * 30)
     .default(72),
   AUTO_CLOSE_POLL_MS: z.coerce.number().int().min(5_000).default(900_000),
+  // privacy (F6.2, LGPD): versões CORRENTES dos documentos de consentimento;
+  // a publicação dos textos é pendência do usuário (checklist 15.3).
+  TERMS_VERSION: z.coerce.number().int().min(1).max(999).default(1),
+  PRIVACY_POLICY_VERSION: z.coerce.number().int().min(1).max(999).default(1),
 });
 
 export interface AppConfig {
@@ -101,6 +105,8 @@ export interface AppConfig {
   purchaseNearExpiryLeadDays: number;
   autoCloseGraceHours: number;
   autoClosePollMs: number;
+  termsVersion: number;
+  privacyPolicyVersion: number;
 }
 
 /** Configuração validada na partida: falha rápido e com mensagem clara se algo estiver errado. */
@@ -138,5 +144,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     purchaseNearExpiryLeadDays: c.PURCHASE_NEAR_EXPIRY_LEAD_DAYS,
     autoCloseGraceHours: c.AUTO_CLOSE_GRACE_HOURS,
     autoClosePollMs: c.AUTO_CLOSE_POLL_MS,
+    termsVersion: c.TERMS_VERSION,
+    privacyPolicyVersion: c.PRIVACY_POLICY_VERSION,
   };
 }

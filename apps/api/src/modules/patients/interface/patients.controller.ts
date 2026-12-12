@@ -30,6 +30,13 @@ const createBody = z.object({
   phone: z.string().max(30).nullable().optional(),
   cpf: z.string().max(20).nullable().optional(),
   birthDate: z.string().max(10).nullable().optional(),
+  /** F6.2 (LGPD): aceite dos termos no autocadastro — versões exibidas ao titular. */
+  privacyConsent: z
+    .object({
+      termsVersion: z.number().int().min(1),
+      privacyPolicyVersion: z.number().int().min(1),
+    })
+    .optional(),
 });
 
 const updateBody = z
@@ -96,6 +103,7 @@ export class PatientsController {
       phone: body.phone ?? undefined,
       cpf: body.cpf ?? undefined,
       birthDate: body.birthDate ?? undefined,
+      privacyConsent: body.privacyConsent,
     });
   }
 

@@ -61,6 +61,8 @@ export class RegisterPatient {
     phone?: string | null;
     cpf?: string | null;
     birthDate?: string | null;
+    /** F6.2 (LGPD): vai no evento do autocadastro; o privacy registra o aceite. */
+    privacyConsent?: { termsVersion: number; privacyPolicyVersion: number };
   }): Promise<RegisteredPatient> {
     const fullName = assertValidFullName(input.fullName);
     const phone = assertValidPhone(input.phone);
@@ -105,7 +107,12 @@ export class RegisterPatient {
           await this.publisher.publish([
             this.events.create(
               PATIENT_REGISTERED,
-              { patientId: claimed.id, professionalId: tenantId, hasUser: true },
+              {
+                patientId: claimed.id,
+                professionalId: tenantId,
+                hasUser: true,
+                privacyConsent: input.privacyConsent,
+              },
               { tenantId },
             ),
           ]);
@@ -137,7 +144,12 @@ export class RegisterPatient {
         await this.publisher.publish([
           this.events.create(
             PATIENT_REGISTERED,
-            { patientId, professionalId: tenantId, hasUser: true },
+            {
+              patientId,
+              professionalId: tenantId,
+              hasUser: true,
+              privacyConsent: input.privacyConsent,
+            },
             { tenantId },
           ),
         ]);

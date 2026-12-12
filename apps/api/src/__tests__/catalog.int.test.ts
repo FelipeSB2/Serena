@@ -76,6 +76,8 @@ function baseConfig() {
     purchaseNearExpiryLeadDays: 7,
     autoCloseGraceHours: 72,
     autoClosePollMs: 900_000,
+    termsVersion: 1,
+    privacyPolicyVersion: 1,
   };
 }
 

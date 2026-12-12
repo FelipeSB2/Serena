@@ -130,6 +130,13 @@ export const createPatientBodySchema = z.object({
   phone: z.string().max(30).optional(),
   cpf: z.string().max(14).optional(),
   birthDate: z.string().optional(), // 'YYYY-MM-DD'
+  /** F6.2 (LGPD): aceite dos termos no autocadastro (versões exibidas ao titular). */
+  privacyConsent: z
+    .object({
+      termsVersion: z.number().int().min(1),
+      privacyPolicyVersion: z.number().int().min(1),
+    })
+    .optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -635,3 +642,89 @@ export { apiFetch, ApiError } from './client';
 export type { ApiFetchOptions } from './client';
 export * from './format';
 export * from './fixtures';
+
+// ---------------------------------------------------------------------------
+// F6.2 — privacy (M14): consentimentos e direitos do titular (LGPD §13.2).
+// ---------------------------------------------------------------------------
+
+export const privacyDocumentsResponseSchema = z.object({
+  documents: z.object({
+    termsVersion: z.number().int(),
+    privacyPolicyVersion: z.number().int(),
+  }),
+});
+export type PrivacyDocumentsResponse = z.infer<typeof privacyDocumentsResponseSchema>;
+
+export const privacyConsentListResponseSchema = z.object({
+  consents: z
+    .array(
+      z.object({
+        document: z.enum(['terms-of-use', 'privacy-policy']),
+        version: z.number().int(),
+        origin: z.enum(['SELF_SIGNUP', 'INVITE', 'ADMIN']),
+        acceptedAt: z.string(),
+      }),
+    )
+    .max(50),
+});
+export type PrivacyConsentListResponse = z.infer<typeof privacyConsentListResponseSchema>;
+
+export const privacyConsentBodySchema = z.object({
+  patientId: z.string().uuid(),
+  document: z.enum(['terms-of-use', 'privacy-policy']),
+  version: z.number().int().min(1),
+  origin: z.enum(['ADMIN', 'INVITE']).default('ADMIN'),
+});
+export type PrivacyConsentBody = z.infer<typeof privacyConsentBodySchema>;
+
+export const privacyRequestBodySchema = z.object({
+  patientId: z.string().uuid(),
+  kind: z.enum(['EXPORT', 'ANONYMIZE']),
+});
+export type PrivacyRequestBody = z.infer<typeof privacyRequestBodySchema>;
+
+export const privacyRequestListResponseSchema = z.object({
+  requests: z
+    .array(
+      z.object({
+        requestId: z.string().uuid(),
+        patientId: z.string().uuid(),
+        kind: z.enum(['EXPORT', 'ANONYMIZE']),
+        status: z.enum(['PENDING', 'COMPLETED', 'FAILED']),
+        requestedBy: z.string(),
+        requestedAt: z.string(),
+        completedAt: z.string().nullable(),
+      }),
+    )
+    .max(100),
+});
+export type PrivacyRequestListResponse = z.infer<typeof privacyRequestListResponseSchema>;
+
+export const privacyRequestDetailResponseSchema = z.object({
+  request: z.object({
+    requestId: z.string().uuid(),
+    patientId: z.string().uuid(),
+    kind: z.enum(['EXPORT', 'ANONYMIZE']),
+    status: z.enum(['PENDING', 'COMPLETED', 'FAILED']),
+    requestedBy: z.string(),
+    requestedAt: z.string(),
+    completedAt: z.string().nullable(),
+  }),
+  /** Resultado integral (seções do EXPORT / relatos de providers do ANONYMIZE). */
+  result: z.unknown(),
+});
+export type PrivacyRequestDetailResponse = z.infer<typeof privacyRequestDetailResponseSchema>;
+
+/** Resultado do POST (execução síncrona): status COMPLETED + resultado. */
+export const privacyRequestCreatedResponseSchema = z.object({
+  requestId: z.string().uuid(),
+  status: z.literal('COMPLETED'),
+  result: z.unknown(),
+});
+export type PrivacyRequestCreatedResponse = z.infer<typeof privacyRequestCreatedResponseSchema>;
+
+/** F6.2: resposta do registro manual de consentimento. */
+export const privacyConsentCreatedResponseSchema = z.object({
+  consentId: z.string().uuid(),
+});
+export type PrivacyConsentCreatedResponse = z.infer<typeof privacyConsentCreatedResponseSchema>;
